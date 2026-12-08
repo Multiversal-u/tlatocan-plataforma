@@ -49,6 +49,17 @@
   -webkit-backdrop-filter: blur(20px) saturate(140%);
 }
 
+/* Barra superior a todo el ancho con vidrio esmerilado marino translúcido */
+.glass-header-navy {
+  background-color: rgba(17, 34, 66, 0.78);
+  border-bottom: 1px solid rgba(197, 160, 89, 0.28);
+  box-shadow:
+    inset 0 -1px 0 rgba(247, 245, 240, 0.08),
+    0 10px 28px rgba(17, 34, 66, 0.16);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
 /* Superficie translúcida sobre fondo marino (paneles de consola / proyección) */
 .glass-on-navy {
   background-color: rgba(247, 245, 240, 0.06);
@@ -71,7 +82,8 @@
 
 /* Fallback opaco para accesibilidad o navegadores sin backdrop-filter */
 @supports not (backdrop-filter: blur(1px)) {
-  .glass-navy {
+  .glass-navy,
+  .glass-header-navy {
     background-color: #112242;
   }
   .glass-on-navy {
@@ -83,7 +95,8 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .glass-navy {
+  .glass-navy,
+  .glass-header-navy {
     background-color: #112242;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

@@ -18,7 +18,7 @@ export function SiteHeader({
   below?: React.ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-dorado/30 bg-marino shadow-[0_8px_24px_rgba(17,34,66,0.18)]">
+    <header className="glass-header-navy sticky top-0 z-40 w-full">
       <div className="mx-auto flex h-[72px] max-w-[1360px] items-center justify-between gap-6 px-4 sm:px-8">
         <div className="flex shrink-0 items-center">{logo}</div>
         {center ? (
