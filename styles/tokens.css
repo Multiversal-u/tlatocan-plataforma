@@ -1,0 +1,132 @@
+/* Tokens visuales oficiales — Club de Debate Tlatocan (FCA UNAM)
+ * Regla 60 / 30 / 10:
+ *   60% Base crema:      #f7f5f0 (superficie elevada #efece4)
+ *   30% Marino UNAM:     #112242 (superficie oscura elevada #1b315a)
+ *   10% Dorado acento:   #c5a059 (solo relleno con texto marino, o texto sobre marino)
+ *   <2% Señal funcional: #9b2c2c (errores y últimos segundos del cronómetro)
+ */
+
+:root {
+  --prim-marino-900: #112242;
+  --prim-marino-800: #1b315a;
+  --prim-crema-50: #f7f5f0;
+  --prim-crema-100: #efece4;
+  --prim-dorado-500: #c5a059;
+  --prim-dorado-600: #b28c45;
+  --prim-ladrillo-600: #9b2c2c;
+  --prim-ladrillo-300: #e39a9a;
+
+  --color-claro-surface-base: var(--prim-crema-50);
+  --color-claro-surface-raised: var(--prim-crema-100);
+  --color-claro-text-primary: var(--prim-marino-900);
+  --color-claro-text-muted: rgba(17, 34, 66, 0.72);
+  --color-claro-border-hairline: rgba(17, 34, 66, 0.12);
+  --color-claro-signal-danger: var(--prim-ladrillo-600);
+
+  --color-oscuro-surface-base: var(--prim-marino-900);
+  --color-oscuro-surface-raised: var(--prim-marino-800);
+  --color-oscuro-text-primary: var(--prim-crema-50);
+  --color-oscuro-text-muted: rgba(247, 245, 240, 0.74);
+  --color-oscuro-border-hairline: rgba(247, 245, 240, 0.14);
+  --color-oscuro-accent-text: var(--prim-dorado-500);
+  --color-oscuro-signal-danger: var(--prim-ladrillo-300);
+
+  --color-accent-fill: var(--prim-dorado-500);
+  --color-accent-on-fill: var(--prim-marino-900);
+
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 180ms;
+}
+
+/* Superficie translúcida oscura (estilo vidrio esmerilado de alta precisión) */
+.glass-navy {
+  background-color: rgba(17, 34, 66, 0.82);
+  border: 1px solid rgba(247, 245, 240, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 28px rgba(17, 34, 66, 0.26);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+
+/* Superficie translúcida sobre fondo marino (paneles de consola / proyección) */
+.glass-on-navy {
+  background-color: rgba(247, 245, 240, 0.06);
+  border: 1px solid rgba(247, 245, 240, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+
+/* Superficie translúcida clara sobre patrón editorial */
+.glass-cream {
+  background-color: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(17, 34, 66, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 6px 20px rgba(17, 34, 66, 0.07);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+
+/* Fallback opaco para accesibilidad o navegadores sin backdrop-filter */
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-navy {
+    background-color: #112242;
+  }
+  .glass-on-navy {
+    background-color: #1b315a;
+  }
+  .glass-cream {
+    background-color: #efece4;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-navy {
+    background-color: #112242;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-on-navy {
+    background-color: #1b315a;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-cream {
+    background-color: #efece4;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Motivo gráfico: esquina escalonada (inspirada en la pirámide del isotipo) */
+.stepped-corner {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 36px) 0,
+    calc(100% - 36px) 12px,
+    calc(100% - 24px) 12px,
+    calc(100% - 24px) 24px,
+    calc(100% - 12px) 24px,
+    calc(100% - 12px) 36px,
+    100% 36px,
+    100% 100%,
+    0 100%
+  );
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

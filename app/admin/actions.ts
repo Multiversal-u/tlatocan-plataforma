@@ -1,0 +1,295 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { requireClubAdminProfile } from "@/lib/auth/guards";
+import {
+  createCommitteeSchema,
+  createExternalUserSchema,
+  httpsUrlSchema,
+} from "@/lib/validators";
+import { classifyExternalLink } from "@/lib/links";
+
+export interface AdminActionResult {
+  error?: string;
+  success?: string;
+}
+
+export async function approveApplicationAction(formData: FormData) {
+  await requireClubAdminProfile();
+  const id = String(formData.get("applicationId") ?? "");
+  const note = String(formData.get("note") ?? "");
+  const supabase = await createSupabaseServerClient();
+  if (!supabase || !id) return;
+
+  await supabase.rpc("approve_club_application", {
+    p_application_id: id,
+    p_note: note || null,
+  });
+  revalidatePath("/admin/solicitudes");
+}
+
+export async function rejectApplicationAction(formData: FormData) {
+  await requireClubAdminProfile();
+  const id = String(formData.get("applicationId") ?? "");
+  const note = String(formData.get("note") ?? "");
+  const supabase = await createSupabaseServerClient();
+  if (!supabase || !id) return;
+
+  await supabase.rpc("reject_club_application", {
+    p_application_id: id,
+    p_note: note || null,
+  });
+  revalidatePath("/admin/solicitudes");
+}
+
+export async function createExternalUserAction(
+  _prev: AdminActionResult,
+  formData: FormData
+): Promise<AdminActionResult> {
+  const adminProfile = await requireClubAdminProfile();
+
+  const parsed = createExternalUserSchema.safeParse({
+    fullName: formData.get("fullName"),
+    email: formData.get("email"),
+    institution: formData.get("institution"),
+    initialPassword: formData.get("initialPassword"),
+    committeeId: formData.get("committeeId") ?? "",
+    kind: formData.get("kind") ?? "delegate",
+    staffRole: formData.get("staffRole") || undefined,
+    delegationName: formData.get("delegationName") ?? "",
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Revisa los campos." };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient();
+    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+      email: parsed.data.email,
+      password: parsed.data.initialPassword,
+      email_confirm: true,
+      user_metadata: {
+        full_name: parsed.data.fullName,
+        institution: parsed.data.institution,
+      },
+      app_metadata: {
+        created_by_admin: "true",
+        initial_level: "external",
+        must_change_password: true,
+        created_by: adminProfile.id,
+      },
+    });
+
+    if (createErr || !created.user) {
+      return {
+        error: createErr?.message ?? "No se pudo crear la cuenta del externo.",
+      };
+    }
+
+    if (parsed.data.committeeId) {
+      const { data: cm, error: cmErr } = await admin
+        .from("committee_members")
+        .insert({
+          committee_id: parsed.data.committeeId,
+          user_id: created.user.id,
+          kind: parsed.data.kind,
+          staff_role: parsed.data.kind === "staff" ? parsed.data.staffRole ?? "moderator" : null,
+        })
+        .select("id")
+        .single();
+
+      if (cmErr) {
+        return { error: `Cuenta creada, pero falló la asignación al comité: ${cmErr.message}` };
+      }
+
+      if (parsed.data.kind === "delegate" && parsed.data.delegationName && cm) {
+        await admin.from("delegations").insert({
+          committee_id: parsed.data.committeeId,
+          name: parsed.data.delegationName,
+          delegation_type: "member",
+          member_id: cm.id,
+          sort_key: parsed.data.delegationName.toLowerCase(),
+        });
+      }
+    }
+
+    revalidatePath("/admin/externos");
+    return {
+      success: `Cuenta de Externo MUN creada para ${parsed.data.fullName}. Entrega la contraseña inicial directamente al participante; se le pedirá cambiarla al iniciar sesión.`,
+    };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "Error de servidor al crear usuario externo.",
+    };
+  }
+}
+
+export async function resetUserPasswordAction(
+  _prev: AdminActionResult,
+  formData: FormData
+): Promise<AdminActionResult> {
+  await requireClubAdminProfile();
+  const userId = String(formData.get("userId") ?? "");
+  const tempPassword = String(formData.get("tempPassword") ?? "");
+
+  if (!userId || tempPassword.length < 8) {
+    return { error: "La contraseña temporal debe tener al menos 8 caracteres." };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient();
+    const { error } = await admin.auth.admin.updateUserById(userId, {
+      password: tempPassword,
+    });
+    if (error) return { error: error.message };
+
+    await admin
+      .from("profiles")
+      .update({ must_change_password: true })
+      .eq("id", userId);
+
+    revalidatePath("/admin/externos");
+    return { success: "Contraseña temporal restablecida correctamente." };
+  } catch (err) {
+    return {
+      error: err instanceof Error ? err.message : "No se pudo restablecer la contraseña.",
+    };
+  }
+}
+
+export async function createCommitteeAction(
+  _prev: AdminActionResult,
+  formData: FormData
+): Promise<AdminActionResult> {
+  const adminProfile = await requireClubAdminProfile();
+
+  const parsed = createCommitteeSchema.safeParse({
+    name: formData.get("name"),
+    acronym: formData.get("acronym"),
+    slug: formData.get("slug"),
+    description: formData.get("description") ?? "",
+    engine: formData.get("engine"),
+    vetoEnabled: formData.get("vetoEnabled") === "on",
+    establishedTotal: formData.get("establishedTotal") ?? 15,
+    startsAt: formData.get("startsAt") || undefined,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del comité." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return { error: "Supabase no está configurado en .env.local." };
+  }
+
+  const vetoAllowed = parsed.data.engine === "un" && parsed.data.vetoEnabled;
+
+  const { data: committee, error } = await supabase
+    .from("committees")
+    .insert({
+      name: parsed.data.name,
+      acronym: parsed.data.acronym.toUpperCase(),
+      slug: parsed.data.slug,
+      description: parsed.data.description,
+      engine: parsed.data.engine,
+      status: "active",
+      starts_at: parsed.data.startsAt || null,
+      config: {
+        veto_enabled: vetoAllowed,
+        established_total: parsed.data.establishedTotal,
+        default_speaker_seconds: 120,
+      },
+      created_by: adminProfile.id,
+    })
+    .select("id")
+    .single();
+
+  if (error || !committee) {
+    return { error: error?.message ?? "No se pudo crear el comité." };
+  }
+
+  const topicTitle = String(formData.get("topicTitle") ?? "").trim();
+  const historicalCutoff = String(formData.get("historicalCutoff") ?? "").trim();
+  if (topicTitle) {
+    await supabase.from("committee_topics").insert({
+      committee_id: committee.id,
+      title: topicTitle,
+      historical_cutoff: historicalCutoff || null,
+      position: 1,
+      is_current: true,
+    });
+  }
+
+  // Inicializar fila de estado operativo independiente para Realtime
+  await supabase.from("committee_state").insert({
+    committee_id: committee.id,
+    phase: "roll_call",
+  });
+
+  revalidatePath("/admin/comites");
+  revalidatePath("/mun");
+  return { success: `Comité "${parsed.data.name}" creado y listo para operar.` };
+}
+
+export async function createLearningSessionAction(
+  _prev: AdminActionResult,
+  formData: FormData
+): Promise<AdminActionResult> {
+  const adminProfile = await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { error: "Supabase no configurado." };
+
+  const title = String(formData.get("title") ?? "").trim();
+  const sessionDate = String(formData.get("sessionDate") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  if (!title || !sessionDate) {
+    return { error: "Indica título y fecha de la sesión." };
+  }
+
+  const { error } = await supabase.from("learning_sessions").insert({
+    title,
+    session_date: sessionDate,
+    description,
+    published: true,
+    created_by: adminProfile.id,
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath("/dia-a-dia");
+  return { success: "Sesión publicada en Día a día." };
+}
+
+export async function createMaterialLinkAction(
+  _prev: AdminActionResult,
+  formData: FormData
+): Promise<AdminActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { error: "Supabase no configurado." };
+
+  const sessionId = String(formData.get("sessionId") ?? "");
+  const title = String(formData.get("title") ?? "").trim();
+  const url = String(formData.get("url") ?? "").trim();
+
+  const urlCheck = httpsUrlSchema.safeParse(url);
+  if (!urlCheck.success) return { error: urlCheck.error.issues[0]?.message };
+
+  const classified = classifyExternalLink(url);
+  const { error } = await supabase.from("materials").insert({
+    session_id: sessionId,
+    title,
+    url: urlCheck.data,
+    kind: classified.kind,
+  });
+
+  if (error) return { error: error.message };
+  revalidatePath("/dia-a-dia");
+  return { success: `Material (${classified.label}) añadido a la sesión.` };
+}

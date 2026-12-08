@@ -1,0 +1,226 @@
+"use client";
+
+import React, { useActionState } from "react";
+import Link from "next/link";
+import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
+import { Button, Input, Select, Textarea } from "@/components/ui/Primitives";
+import { FCA_DEGREES } from "@/lib/validators";
+import {
+  submitClubApplicationAction,
+  type ApplicationActionState,
+} from "./actions";
+
+const initialState: ApplicationActionState = {};
+
+export default function InscripcionPage() {
+  const [state, formAction, pending] = useActionState(
+    submitClubApplicationAction,
+    initialState
+  );
+
+  return (
+    <div className="min-h-screen bg-crema text-marino">
+      <header className="bg-marino py-5 text-crema">
+        <div className="mx-auto flex max-w-[1160px] items-center justify-between px-6">
+          <Link href="/">
+            <TlatocanLogo variant="reverse-horizontal" size="sm" />
+          </Link>
+          <Link
+            href="/login"
+            className="rounded-full border border-crema/20 px-4 py-1.5 text-xs font-medium text-crema hover:bg-crema/10"
+          >
+            Ya tengo cuenta
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto grid max-w-[1160px] grid-cols-1 gap-12 px-6 py-12 lg:grid-cols-12">
+        <aside className="lg:col-span-4">
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">
+            Inscripción estudiantil · FCA UNAM
+          </span>
+          <h1 className="mt-3 text-4xl font-extralight leading-tight text-marino">
+            Solicitud de ingreso al club
+          </h1>
+          <div className="mt-4 h-[2px] w-20 bg-dorado" />
+          <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
+            Este formulario es exclusivamente para estudiantes de la Facultad de Contaduría
+            y Administración que desean integrarse al Club de Debate Tlatocan.
+          </p>
+          <div className="mt-6 rounded-[16px] bg-marino p-5 text-crema">
+            <p className="text-xs font-medium uppercase tracking-[0.12em] text-dorado">
+              ¿Participas como externo en un MUN?
+            </p>
+            <p className="mt-2 text-sm font-light leading-relaxed text-crema/80">
+              No necesitas llenar este formulario. La Mesa Directiva da de alta tu cuenta
+              directamente y te entrega tus credenciales de acceso al Modelo.
+            </p>
+          </div>
+        </aside>
+
+        <section className="lg:col-span-8">
+          <form
+            action={formAction}
+            className="space-y-6 rounded-[20px] border border-marino/12 bg-crema p-6 sm:p-9"
+          >
+            {state.error && (
+              <div
+                role="alert"
+                className="rounded-[12px] border border-ladrillo/30 bg-ladrillo/10 px-4 py-3 text-sm font-normal text-ladrillo"
+              >
+                {state.error}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Nombre completo
+                </label>
+                <Input
+                  name="fullName"
+                  required
+                  placeholder="Apellido paterno, materno y nombre(s)"
+                />
+                {state.fieldErrors?.fullName && (
+                  <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.fullName}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Número de cuenta UNAM (9 dígitos)
+                </label>
+                <Input
+                  name="accountNumber"
+                  required
+                  inputMode="numeric"
+                  maxLength={9}
+                  placeholder="319000000"
+                />
+                {state.fieldErrors?.accountNumber && (
+                  <p className="mt-1 text-xs text-ladrillo">
+                    {state.fieldErrors.accountNumber}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Licenciatura FCA
+                </label>
+                <Select name="degree" required defaultValue="">
+                  <option value="" disabled>
+                    Selecciona tu carrera
+                  </option>
+                  {FCA_DEGREES.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </Select>
+                {state.fieldErrors?.degree && (
+                  <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.degree}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Semestre actual
+                </label>
+                <Input
+                  name="semester"
+                  type="number"
+                  min={1}
+                  max={12}
+                  required
+                  placeholder="Ej. 4"
+                />
+                {state.fieldErrors?.semester && (
+                  <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.semester}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Turno
+                </label>
+                <Select name="shift" required defaultValue="matutino">
+                  <option value="matutino">Matutino</option>
+                  <option value="vespertino">Vespertino</option>
+                  <option value="mixto">Mixto</option>
+                </Select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Correo electrónico personal
+                </label>
+                <Input
+                  name="email"
+                  type="email"
+                  required
+                  placeholder="nombre@correo.com"
+                />
+                {state.fieldErrors?.email && (
+                  <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.email}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Teléfono (WhatsApp / contacto)
+                </label>
+                <Input
+                  name="phone"
+                  type="tel"
+                  required
+                  placeholder="55 1234 5678"
+                />
+                {state.fieldErrors?.phone && (
+                  <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.phone}</p>
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Experiencia previa en debate (opcional)
+                </label>
+                <Textarea
+                  name="priorExperience"
+                  rows={3}
+                  placeholder="Cuéntanos si has participado en modelos ONU, Parlamento Juvenil o debate académico. No es requisito tener experiencia previa."
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Contraseña tentativa para tu cuenta (mínimo 8 caracteres)
+                </label>
+                <Input
+                  name="password"
+                  type="password"
+                  minLength={8}
+                  required
+                  placeholder="••••••••••"
+                />
+                {state.fieldErrors?.password && (
+                  <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.password}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3 border-t border-marino/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs font-normal text-marino/70">
+                Tu cuenta permanecerá en estado pendiente hasta la aprobación de la Mesa Directiva.
+              </p>
+              <Button type="submit" size="lg" disabled={pending}>
+                {pending ? "Enviando solicitud..." : "Enviar solicitud"}
+              </Button>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+  );
+}
