@@ -113,6 +113,7 @@ export async function registerMunDocumentAction(input: {
 
   if (input.committeeSlug) {
     revalidatePath(`/mun/${input.committeeSlug}`);
+    revalidatePath(`/mun/${input.committeeSlug}/documentos`);
     revalidatePath(`/mun/${input.committeeSlug}/mesa`);
   }
   return {
@@ -120,6 +121,69 @@ export async function registerMunDocumentAction(input: {
     documentId: data?.id,
     message: "Documento PDF cargado y registrado en el comité.",
   };
+}
+
+export async function toggleMunDocumentVisibilityAction(input: {
+  documentId: string;
+  committeeSlug?: string;
+  nextVisibility: "participants" | "staff_only";
+}): Promise<MunActionResult> {
+  await requireAuthenticatedProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase
+    .from("mun_documents")
+    .update({ visibility: input.nextVisibility })
+    .eq("id", input.documentId);
+
+  if (error) return { ok: false, error: error.message };
+
+  if (input.committeeSlug) {
+    revalidatePath(`/mun/${input.committeeSlug}`);
+    revalidatePath(`/mun/${input.committeeSlug}/documentos`);
+  }
+  return {
+    ok: true,
+    message:
+      input.nextVisibility === "staff_only"
+        ? "Documento ocultado a delegados (solo visible para Mesa)."
+        : "Documento visible para todo el comité.",
+  };
+}
+
+export async function deleteMunDocumentAction(input: {
+  documentId: string;
+  committeeSlug?: string;
+}): Promise<MunActionResult> {
+  await requireAuthenticatedProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { data: doc, error: fetchErr } = await supabase
+    .from("mun_documents")
+    .select("storage_path")
+    .eq("id", input.documentId)
+    .single();
+
+  if (fetchErr || !doc) {
+    return { ok: false, error: "Documento no encontrado o sin permiso para eliminar." };
+  }
+
+  const { error: delErr } = await supabase
+    .from("mun_documents")
+    .delete()
+    .eq("id", input.documentId);
+
+  if (delErr) return { ok: false, error: delErr.message };
+
+  await supabase.storage.from("mun-documents").remove([doc.storage_path]);
+
+  if (input.committeeSlug) {
+    revalidatePath(`/mun/${input.committeeSlug}`);
+    revalidatePath(`/mun/${input.committeeSlug}/documentos`);
+  }
+  return { ok: true, message: "Documento PDF eliminado definitivamente." };
 }
 
 export async function publishCommitteeLiveStateAction(
@@ -384,4 +448,36 @@ export async function addVacantDelegationAction(
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/admin/comites/${committeeId}`);
   return { ok: true, message: "Delegación agregada al padrón del comité." };
+}
+
+export async function deleteDelegationAction(formData: FormData): Promise<MunActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const delegationId = String(formData.get("delegationId") ?? "").trim();
+  const committeeId = String(formData.get("committeeId") ?? "").trim();
+  if (!delegationId) return { ok: false, error: "Delegación inválida." };
+
+  const { error } = await supabase.from("delegations").delete().eq("id", delegationId);
+  if (error) return { ok: false, error: error.message };
+
+  if (committeeId) revalidatePath(`/admin/comites/${committeeId}`);
+  return { ok: true, message: "Delegación eliminada del padrón." };
+}
+
+export async function removeCommitteeMemberAction(formData: FormData): Promise<MunActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const memberId = String(formData.get("memberId") ?? "").trim();
+  const committeeId = String(formData.get("committeeId") ?? "").trim();
+  if (!memberId) return { ok: false, error: "Miembro inválido." };
+
+  const { error } = await supabase.from("committee_members").delete().eq("id", memberId);
+  if (error) return { ok: false, error: error.message };
+
+  if (committeeId) revalidatePath(`/admin/comites/${committeeId}`);
+  return { ok: true, message: "Participante retirado del comité." };
 }

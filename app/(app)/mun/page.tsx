@@ -87,12 +87,19 @@ export default async function MunCommitteesPage() {
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <Link
                     href={`/mun/${committee.slug}`}
                     className="rounded-[12px] bg-marino px-4 py-2.5 text-xs font-medium text-crema transition-colors hover:bg-marino-elevado"
                   >
-                    Entrar como Delegado
+                    Entrar al comité
+                  </Link>
+
+                  <Link
+                    href={`/mun/${committee.slug}/documentos`}
+                    className="rounded-[12px] border border-marino/25 bg-crema px-4 py-2.5 text-xs font-medium text-marino transition-colors hover:border-marino"
+                  >
+                    Documentos PDF
                   </Link>
 
                   {committee.canOperateMesa ? (
@@ -100,7 +107,7 @@ export default async function MunCommitteesPage() {
                       href={`/mun/${committee.slug}/mesa`}
                       className="rounded-[12px] bg-dorado px-4 py-2.5 text-xs font-semibold text-marino transition-colors hover:bg-[#d1ae68]"
                     >
-                      Abrir Consola de Mesa
+                      Sesiones · Consola Mesa
                     </Link>
                   ) : null}
 
@@ -108,7 +115,7 @@ export default async function MunCommitteesPage() {
                     href={`/mun/${committee.slug}/proyeccion`}
                     className="rounded-[12px] border border-marino/25 px-4 py-2.5 text-xs font-medium text-marino transition-colors hover:bg-marino/5"
                   >
-                    Proyección en vivo ↗
+                    Proyección ↗
                   </Link>
                 </div>
               </div>

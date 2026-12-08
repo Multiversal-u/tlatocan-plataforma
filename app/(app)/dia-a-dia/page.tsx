@@ -164,10 +164,15 @@ export default async function DiaADiaPage() {
             .from("learning_sessions")
             .select("id, title, session_date, description, published")
             .order("session_date", { ascending: false }),
-          supabase.from("materials").select("id, session_id, title, url, kind").order("position"),
+          supabase
+            .from("materials")
+            .select("id, session_id, title, url, kind, published")
+            .order("position"),
           supabase
             .from("activities")
-            .select("id, session_id, title, instructions, due_at, external_url, rubric_id, max_points")
+            .select(
+              "id, session_id, title, instructions, due_at, external_url, rubric_id, max_points, published"
+            )
             .order("created_at", { ascending: false }),
           supabase.from("rubrics").select("id, title, description").order("created_at", { ascending: false }),
           supabase
@@ -241,7 +246,7 @@ export default async function DiaADiaPage() {
       const matsBySession = new Map<string, LearningSessionDTO["materials"]>();
       for (const m of materialsRes.data ?? []) {
         const list = matsBySession.get(m.session_id) ?? [];
-        list.push(m);
+        list.push({ ...m, published: m.published ?? true });
         matsBySession.set(m.session_id, list);
       }
 
@@ -257,6 +262,7 @@ export default async function DiaADiaPage() {
           external_url: a.external_url,
           rubric_id: a.rubric_id,
           max_points: Number(a.max_points),
+          published: a.published ?? true,
           submissions: subsByActivity.get(a.id) ?? [],
         });
         actsBySession.set(a.session_id, list);

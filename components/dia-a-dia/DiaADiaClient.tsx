@@ -9,8 +9,15 @@ import {
   createActivityAction,
   createLearningSessionAction,
   createRubricAction,
+  deleteActivityAction,
+  deleteLearningSessionAction,
+  deleteMaterialAction,
+  deleteRubricAction,
   gradeSubmissionAction,
   submitActivityLinkAction,
+  toggleActivityPublishedAction,
+  toggleLearningSessionPublishedAction,
+  toggleMaterialPublishedAction,
 } from "@/app/(app)/dia-a-dia/actions";
 
 export interface RubricLevelDTO {
@@ -41,6 +48,7 @@ export interface MaterialDTO {
   title: string;
   url: string;
   kind: string;
+  published?: boolean;
 }
 
 export interface SubmissionDTO {
@@ -66,6 +74,7 @@ export interface ActivityDTO {
   external_url: string | null;
   rubric_id: string | null;
   max_points: number;
+  published?: boolean;
   submissions: SubmissionDTO[];
 }
 
@@ -449,6 +458,187 @@ export function DiaADiaClient({
     });
   };
 
+  const handleToggleSessionVisibility = (session: LearningSessionDTO) => {
+    const next = !session.published;
+    if (!configured) {
+      setSessions((prev) =>
+        prev.map((s) => (s.id === session.id ? { ...s, published: next } : s))
+      );
+      setStatusMessage({
+        type: "ok",
+        text: next ? "Sesión visible para miembros." : "Sesión ocultada a miembros.",
+      });
+      return;
+    }
+    startTransition(async () => {
+      const res = await toggleLearningSessionPublishedAction(session.id, next);
+      if (res.ok) {
+        setSessions((prev) =>
+          prev.map((s) => (s.id === session.id ? { ...s, published: next } : s))
+        );
+      }
+      setStatusMessage({
+        type: res.ok ? "ok" : "error",
+        text: res.ok ? res.message ?? "Actualizado." : res.error ?? "Error.",
+      });
+    });
+  };
+
+  const handleDeleteSession = (session: LearningSessionDTO) => {
+    if (!window.confirm(`¿Eliminar la sesión "${session.title}" junto con sus materiales y actividades?`)) {
+      return;
+    }
+    if (!configured) {
+      const remaining = sessions.filter((s) => s.id !== session.id);
+      setSessions(remaining);
+      setSelectedSessionId(remaining[0]?.id ?? "");
+      setStatusMessage({ type: "ok", text: "Sesión eliminada en vista local." });
+      return;
+    }
+    startTransition(async () => {
+      const res = await deleteLearningSessionAction(session.id);
+      if (res.ok) {
+        const remaining = sessions.filter((s) => s.id !== session.id);
+        setSessions(remaining);
+        setSelectedSessionId(remaining[0]?.id ?? "");
+      }
+      setStatusMessage({
+        type: res.ok ? "ok" : "error",
+        text: res.ok ? res.message ?? "Sesión eliminada." : res.error ?? "Error.",
+      });
+    });
+  };
+
+  const handleToggleMaterialVisibility = (mat: MaterialDTO) => {
+    const next = !(mat.published ?? true);
+    if (!configured) {
+      setSessions((prev) =>
+        prev.map((s) => ({
+          ...s,
+          materials: s.materials.map((m) => (m.id === mat.id ? { ...m, published: next } : m)),
+        }))
+      );
+      return;
+    }
+    startTransition(async () => {
+      const res = await toggleMaterialPublishedAction(mat.id, next);
+      if (res.ok) {
+        setSessions((prev) =>
+          prev.map((s) => ({
+            ...s,
+            materials: s.materials.map((m) => (m.id === mat.id ? { ...m, published: next } : m)),
+          }))
+        );
+      }
+      setStatusMessage({
+        type: res.ok ? "ok" : "error",
+        text: res.ok ? res.message ?? "Actualizado." : res.error ?? "Error.",
+      });
+    });
+  };
+
+  const handleDeleteMaterial = (mat: MaterialDTO) => {
+    if (!window.confirm(`¿Eliminar el material "${mat.title}"?`)) return;
+    if (!configured) {
+      setSessions((prev) =>
+        prev.map((s) => ({
+          ...s,
+          materials: s.materials.filter((m) => m.id !== mat.id),
+        }))
+      );
+      return;
+    }
+    startTransition(async () => {
+      const res = await deleteMaterialAction(mat.id);
+      if (res.ok) {
+        setSessions((prev) =>
+          prev.map((s) => ({
+            ...s,
+            materials: s.materials.filter((m) => m.id !== mat.id),
+          }))
+        );
+      }
+      setStatusMessage({
+        type: res.ok ? "ok" : "error",
+        text: res.ok ? res.message ?? "Material eliminado." : res.error ?? "Error.",
+      });
+    });
+  };
+
+  const handleToggleActivityVisibility = (act: ActivityDTO) => {
+    const next = !(act.published ?? true);
+    if (!configured) {
+      setSessions((prev) =>
+        prev.map((s) => ({
+          ...s,
+          activities: s.activities.map((a) => (a.id === act.id ? { ...a, published: next } : a)),
+        }))
+      );
+      return;
+    }
+    startTransition(async () => {
+      const res = await toggleActivityPublishedAction(act.id, next);
+      if (res.ok) {
+        setSessions((prev) =>
+          prev.map((s) => ({
+            ...s,
+            activities: s.activities.map((a) => (a.id === act.id ? { ...a, published: next } : a)),
+          }))
+        );
+      }
+      setStatusMessage({
+        type: res.ok ? "ok" : "error",
+        text: res.ok ? res.message ?? "Actualizado." : res.error ?? "Error.",
+      });
+    });
+  };
+
+  const handleDeleteActivity = (act: ActivityDTO) => {
+    if (!window.confirm(`¿Eliminar la actividad "${act.title}" y sus entregas?`)) return;
+    if (!configured) {
+      setSessions((prev) =>
+        prev.map((s) => ({
+          ...s,
+          activities: s.activities.filter((a) => a.id !== act.id),
+        }))
+      );
+      return;
+    }
+    startTransition(async () => {
+      const res = await deleteActivityAction(act.id);
+      if (res.ok) {
+        setSessions((prev) =>
+          prev.map((s) => ({
+            ...s,
+            activities: s.activities.filter((a) => a.id !== act.id),
+          }))
+        );
+      }
+      setStatusMessage({
+        type: res.ok ? "ok" : "error",
+        text: res.ok ? res.message ?? "Actividad eliminada." : res.error ?? "Error.",
+      });
+    });
+  };
+
+  const handleDeleteRubric = (rubric: RubricDTO) => {
+    if (!window.confirm(`¿Eliminar la rúbrica "${rubric.title}"?`)) return;
+    if (!configured) {
+      setRubrics((prev) => prev.filter((r) => r.id !== rubric.id));
+      return;
+    }
+    startTransition(async () => {
+      const res = await deleteRubricAction(rubric.id);
+      if (res.ok) {
+        setRubrics((prev) => prev.filter((r) => r.id !== rubric.id));
+      }
+      setStatusMessage({
+        type: res.ok ? "ok" : "error",
+        text: res.ok ? res.message ?? "Rúbrica eliminada." : res.error ?? "Error.",
+      });
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Barra superior de acciones y política de enlaces */}
@@ -801,17 +991,50 @@ export function DiaADiaClient({
             </div>
           ) : (
             <>
-              <div className="border-b border-marino/12 pb-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/60">
-                  {selectedSession.session_date}
-                </p>
-                <h2 className="mt-1 text-2xl font-light uppercase tracking-[0.04em] text-marino sm:text-3xl">
-                  {selectedSession.title}
-                </h2>
-                {selectedSession.description ? (
-                  <p className="mt-2 max-w-2xl text-sm font-normal leading-relaxed text-marino/80">
-                    {selectedSession.description}
-                  </p>
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-marino/12 pb-5">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/60">
+                      {selectedSession.session_date}
+                    </p>
+                    {!selectedSession.published ? (
+                      <span className="rounded-full border border-ladrillo/40 bg-ladrillo/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
+                        Oculta a miembros
+                      </span>
+                    ) : null}
+                  </div>
+                  <h2 className="mt-1 text-2xl font-light uppercase tracking-[0.04em] text-marino sm:text-3xl">
+                    {selectedSession.title}
+                  </h2>
+                  {selectedSession.description ? (
+                    <p className="mt-2 max-w-2xl text-sm font-normal leading-relaxed text-marino/80">
+                      {selectedSession.description}
+                    </p>
+                  ) : null}
+                </div>
+
+                {isAdmin ? (
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isPending}
+                      onClick={() => handleToggleSessionVisibility(selectedSession)}
+                    >
+                      {selectedSession.published ? "Ocultar sesión" : "Publicar sesión"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isPending}
+                      onClick={() => handleDeleteSession(selectedSession)}
+                      className="!border-ladrillo/35 !text-ladrillo hover:!bg-ladrillo/10"
+                    >
+                      Eliminar sesión
+                    </Button>
+                  </div>
                 ) : null}
               </div>
 
@@ -820,31 +1043,74 @@ export function DiaADiaClient({
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
                   Materiales de apoyo
                 </h3>
-                {selectedSession.materials.length === 0 ? (
+                {selectedSession.materials.filter((m) => isAdmin || (m.published ?? true)).length ===
+                0 ? (
                   <p className="text-sm text-marino/60">
                     Sin materiales enlazados en esta sesión.
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {selectedSession.materials.map((mat) => (
-                      <a
-                        key={mat.id}
-                        href={mat.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group flex items-start justify-between gap-3 rounded-[16px] border border-marino/12 bg-crema-elevada p-4 transition-colors hover:border-marino"
-                      >
-                        <div>
-                          <span className="inline-block rounded-full bg-marino px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
-                            {LINK_LABELS[mat.kind] ?? "Enlace"}
-                          </span>
-                          <p className="mt-2 text-sm font-medium text-marino group-hover:underline">
-                            {mat.title}
-                          </p>
-                        </div>
-                        <span className="text-xs font-medium text-marino/55">↗</span>
-                      </a>
-                    ))}
+                    {selectedSession.materials
+                      .filter((m) => isAdmin || (m.published ?? true))
+                      .map((mat) => {
+                        const isMatHidden = !(mat.published ?? true);
+                        return (
+                          <div
+                            key={mat.id}
+                            className={`flex flex-col justify-between gap-3 rounded-[16px] border p-4 transition-colors ${
+                              isMatHidden
+                                ? "border-ladrillo/30 bg-marino/[0.03]"
+                                : "border-marino/12 bg-crema-elevada hover:border-marino"
+                            }`}
+                          >
+                            <a
+                              href={mat.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group flex items-start justify-between gap-3"
+                            >
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="inline-block rounded-full bg-marino px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
+                                    {LINK_LABELS[mat.kind] ?? "Enlace"}
+                                  </span>
+                                  {isMatHidden ? (
+                                    <span className="rounded-full border border-ladrillo/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
+                                      Oculto
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="mt-2 text-sm font-medium text-marino group-hover:underline">
+                                  {mat.title}
+                                </p>
+                              </div>
+                              <span className="text-xs font-medium text-marino/55">↗</span>
+                            </a>
+
+                            {isAdmin ? (
+                              <div className="flex items-center justify-end gap-2 border-t border-marino/10 pt-2 text-[11px]">
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleToggleMaterialVisibility(mat)}
+                                  className="cursor-pointer font-medium text-marino/75 hover:text-marino"
+                                >
+                                  {isMatHidden ? "Mostrar" : "Ocultar"}
+                                </button>
+                                <span className="text-marino/25">·</span>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() => handleDeleteMaterial(mat)}
+                                  className="cursor-pointer font-medium text-ladrillo hover:underline"
+                                >
+                                  Eliminar
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
                   </div>
                 )}
               </div>
@@ -855,45 +1121,84 @@ export function DiaADiaClient({
                   Actividades y entregas
                 </h3>
 
-                {selectedSession.activities.length === 0 ? (
+                {selectedSession.activities.filter((a) => isAdmin || (a.published ?? true))
+                  .length === 0 ? (
                   <p className="text-sm text-marino/60">
                     No hay actividades asignadas en esta sesión.
                   </p>
                 ) : (
-                  selectedSession.activities.map((activity) => {
-                    const rubric = activity.rubric_id
-                      ? rubricMap.get(activity.rubric_id) ?? null
-                      : null;
-                    const ownSubmission = activity.submissions.find(
-                      (s) => s.student_id === currentUserId
-                    );
-                    const rubricOpen = expandedRubricId === activity.id;
+                  selectedSession.activities
+                    .filter((a) => isAdmin || (a.published ?? true))
+                    .map((activity) => {
+                      const rubric = activity.rubric_id
+                        ? rubricMap.get(activity.rubric_id) ?? null
+                        : null;
+                      const ownSubmission = activity.submissions.find(
+                        (s) => s.student_id === currentUserId
+                      );
+                      const rubricOpen = expandedRubricId === activity.id;
+                      const isActHidden = !(activity.published ?? true);
 
-                    return (
-                      <article
-                        key={activity.id}
-                        className="rounded-[20px] border border-marino/12 bg-crema-elevada p-6 space-y-5"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <h4 className="text-lg font-medium text-marino">{activity.title}</h4>
-                            {activity.instructions ? (
-                              <p className="mt-1.5 text-sm font-normal leading-relaxed text-marino/80">
-                                {activity.instructions}
-                              </p>
-                            ) : null}
+                      return (
+                        <article
+                          key={activity.id}
+                          className={`rounded-[20px] border p-6 space-y-5 ${
+                            isActHidden
+                              ? "border-ladrillo/30 bg-marino/[0.03]"
+                              : "border-marino/12 bg-crema-elevada"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="text-lg font-medium text-marino">
+                                  {activity.title}
+                                </h4>
+                                {isActHidden ? (
+                                  <span className="rounded-full border border-ladrillo/40 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
+                                    Oculta
+                                  </span>
+                                ) : null}
+                              </div>
+                              {activity.instructions ? (
+                                <p className="mt-1.5 text-sm font-normal leading-relaxed text-marino/80">
+                                  {activity.instructions}
+                                </p>
+                              ) : null}
+                            </div>
+                            <div className="flex flex-col items-end gap-2 text-right text-xs text-marino/70">
+                              <div>
+                                <p className="font-semibold text-marino">
+                                  Valor: {activity.max_points} pts
+                                </p>
+                                {activity.due_at ? (
+                                  <p className="mt-0.5">
+                                    Entrega: {new Date(activity.due_at).toLocaleDateString("es-MX")}
+                                  </p>
+                                ) : null}
+                              </div>
+                              {isAdmin ? (
+                                <div className="flex gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => handleToggleActivityVisibility(activity)}
+                                    className="cursor-pointer rounded border border-marino/20 px-2.5 py-1 text-[11px] text-marino hover:bg-marino/5"
+                                  >
+                                    {isActHidden ? "Publicar" : "Ocultar"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isPending}
+                                    onClick={() => handleDeleteActivity(activity)}
+                                    className="cursor-pointer rounded border border-ladrillo/35 px-2.5 py-1 text-[11px] text-ladrillo hover:bg-ladrillo/10"
+                                  >
+                                    Eliminar
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
                           </div>
-                          <div className="text-right text-xs text-marino/70">
-                            <p className="font-semibold text-marino">
-                              Valor: {activity.max_points} pts
-                            </p>
-                            {activity.due_at ? (
-                              <p className="mt-0.5">
-                                Entrega: {new Date(activity.due_at).toLocaleDateString("es-MX")}
-                              </p>
-                            ) : null}
-                          </div>
-                        </div>
 
                         <div className="flex flex-wrap items-center gap-3">
                           {activity.external_url ? (
@@ -925,11 +1230,22 @@ export function DiaADiaClient({
                         {/* Rúbrica expandida */}
                         {rubric && rubricOpen ? (
                           <div className="rounded-[16px] bg-marino p-5 text-crema space-y-3">
-                            <div>
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
-                                Rúbrica evaluativa
-                              </p>
-                              <p className="mt-0.5 text-sm font-medium">{rubric.title}</p>
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
+                                  Rúbrica evaluativa
+                                </p>
+                                <p className="mt-0.5 text-sm font-medium">{rubric.title}</p>
+                              </div>
+                              {isAdmin ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteRubric(rubric)}
+                                  className="cursor-pointer rounded border border-ladrillo-suave/40 px-2.5 py-1 text-[11px] text-ladrillo-suave hover:bg-ladrillo/20"
+                                >
+                                  Eliminar rúbrica
+                                </button>
+                              ) : null}
                             </div>
                             <div className="space-y-2.5">
                               {rubric.criteria.map((crit) => (

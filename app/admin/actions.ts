@@ -238,6 +238,51 @@ export async function createCommitteeAction(
   return { success: `Comité "${parsed.data.name}" creado y listo para operar.` };
 }
 
+export async function toggleCommitteeStatusAction(formData: FormData) {
+  await requireClubAdminProfile();
+  const committeeId = String(formData.get("committeeId") ?? "").trim();
+  const nextStatus = String(formData.get("nextStatus") ?? "draft") as
+    | "draft"
+    | "active"
+    | "archived";
+
+  if (!committeeId || !["draft", "active", "archived"].includes(nextStatus)) return;
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return;
+
+  await supabase.from("committees").update({ status: nextStatus }).eq("id", committeeId);
+  revalidatePath("/admin/comites");
+  revalidatePath(`/admin/comites/${committeeId}`);
+  revalidatePath("/mun");
+}
+
+export async function deleteCommitteeAction(formData: FormData) {
+  await requireClubAdminProfile();
+  const committeeId = String(formData.get("committeeId") ?? "").trim();
+  if (!committeeId) return;
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return;
+
+  // Limpiar primero archivos PDF del comité en Storage antes del CASCADE en Postgres
+  const { data: docs } = await supabase
+    .from("mun_documents")
+    .select("storage_path")
+    .eq("committee_id", committeeId);
+
+  if (docs && docs.length > 0) {
+    const paths = docs.map((d) => d.storage_path).filter(Boolean);
+    if (paths.length > 0) {
+      const cleaner = createSupabaseAdminClient() ?? supabase;
+      await cleaner.storage.from("mun-documents").remove(paths);
+    }
+  }
+
+  await supabase.from("committees").delete().eq("id", committeeId);
+  revalidatePath("/admin/comites");
+  revalidatePath("/mun");
+}
+
 export async function createLearningSessionAction(
   _prev: AdminActionResult,
   formData: FormData

@@ -4,6 +4,7 @@ import React, { useMemo, useState, useTransition } from "react";
 import { Button, Input } from "@/components/ui/Primitives";
 import {
   createAttendanceSessionAction,
+  deleteAttendanceSessionAction,
   saveAttendanceRecordsAction,
 } from "@/app/(app)/dia-a-dia/actions";
 
@@ -237,9 +238,41 @@ export function PaseDeListaClient({
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-marino/70">
                 Miembros activos ({members.length})
               </p>
-              <Button type="button" size="sm" onClick={handleSaveRecords} disabled={isPending}>
-                Guardar asistencia
-              </Button>
+              <div className="flex items-center gap-2">
+                {selectedId ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending}
+                    className="!border-ladrillo/35 !text-ladrillo hover:!bg-ladrillo/10"
+                    onClick={() => {
+                      if (!window.confirm("¿Eliminar esta sesión de pase de lista?")) return;
+                      if (!configured) {
+                        const rem = sessions.filter((s) => s.id !== selectedId);
+                        setSessions(rem);
+                        setSelectedId(rem[0]?.id ?? "");
+                        setNotice("Pase de lista eliminado localmente.");
+                        return;
+                      }
+                      startTransition(async () => {
+                        const res = await deleteAttendanceSessionAction(selectedId);
+                        if (res.ok) {
+                          const rem = sessions.filter((s) => s.id !== selectedId);
+                          setSessions(rem);
+                          setSelectedId(rem[0]?.id ?? "");
+                        }
+                        setNotice(res.ok ? res.message ?? "Eliminado." : res.error ?? "Error.");
+                      });
+                    }}
+                  >
+                    Eliminar lista
+                  </Button>
+                ) : null}
+                <Button type="button" size="sm" onClick={handleSaveRecords} disabled={isPending}>
+                  Guardar asistencia
+                </Button>
+              </div>
             </div>
 
             <div className="divide-y divide-marino/10">

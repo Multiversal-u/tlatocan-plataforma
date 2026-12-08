@@ -9,6 +9,8 @@ import {
   addVacantDelegationAction,
   assignCommitteeParticipantAction,
   deleteCommitteeTopicAction,
+  deleteDelegationAction,
+  removeCommitteeMemberAction,
 } from "@/app/(app)/mun/actions";
 import { Button, Input, Select, SupabaseNotice } from "@/components/ui/Primitives";
 
@@ -210,12 +212,31 @@ export default async function AdminCommitteeDetailPage({
             {staff.map((st) => (
               <div
                 key={st.id}
-                className="flex items-center justify-between rounded-[10px] bg-crema px-3.5 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-[10px] bg-crema px-3.5 py-2 text-xs"
               >
-                <span className="font-medium text-marino">{st.full_name}</span>
-                <span className="text-marino/65">
-                  {STAFF_ROLE_LABELS[st.staff_role as keyof typeof STAFF_ROLE_LABELS] ?? st.staff_role}
-                </span>
+                <div>
+                  <span className="font-medium text-marino">{st.full_name}</span>{" "}
+                  <span className="text-marino/65">
+                    · {STAFF_ROLE_LABELS[st.staff_role as keyof typeof STAFF_ROLE_LABELS] ?? st.staff_role}
+                  </span>
+                </div>
+                <form
+                  action={async (fd) => {
+                    "use server";
+                    if (!isSupabaseConfigured()) return;
+                    await removeCommitteeMemberAction(fd);
+                  }}
+                >
+                  <input type="hidden" name="memberId" value={st.id} />
+                  <input type="hidden" name="committeeId" value={committee.id} />
+                  <button
+                    type="submit"
+                    disabled={!configured}
+                    className="cursor-pointer text-ladrillo hover:underline disabled:opacity-40"
+                  >
+                    Quitar
+                  </button>
+                </form>
               </div>
             ))}
           </div>
@@ -325,11 +346,31 @@ export default async function AdminCommitteeDetailPage({
               {delegations.map((d) => (
                 <span
                   key={d.id}
-                  className="rounded-full border border-marino/15 bg-crema px-3 py-1 text-xs text-marino"
+                  className="inline-flex items-center gap-2 rounded-full border border-marino/15 bg-crema px-3 py-1 text-xs text-marino"
                 >
-                  {d.name}
-                  {d.delegation_type === "veto" ? " · VETO" : ""}
-                  {d.delegation_type === "observer" ? " · Obs." : ""}
+                  <span>
+                    {d.name}
+                    {d.delegation_type === "veto" ? " · VETO" : ""}
+                    {d.delegation_type === "observer" ? " · Obs." : ""}
+                  </span>
+                  <form
+                    action={async (fd) => {
+                      "use server";
+                      if (!isSupabaseConfigured()) return;
+                      await deleteDelegationAction(fd);
+                    }}
+                  >
+                    <input type="hidden" name="delegationId" value={d.id} />
+                    <input type="hidden" name="committeeId" value={committee.id} />
+                    <button
+                      type="submit"
+                      disabled={!configured}
+                      title="Eliminar delegación"
+                      className="cursor-pointer text-marino/45 hover:text-ladrillo disabled:opacity-40"
+                    >
+                      ×
+                    </button>
+                  </form>
                 </span>
               ))}
             </div>

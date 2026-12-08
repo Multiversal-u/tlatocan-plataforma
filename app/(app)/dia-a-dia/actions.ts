@@ -341,3 +341,133 @@ export async function saveAttendanceRecordsAction(input: {
   revalidatePath("/dia-a-dia/pase-de-lista");
   return { ok: true, message: "Asistencia guardada." };
 }
+
+export async function toggleLearningSessionPublishedAction(
+  sessionId: string,
+  published: boolean
+): Promise<DiaADiaActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase
+    .from("learning_sessions")
+    .update({ published })
+    .eq("id", sessionId);
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dia-a-dia");
+  return {
+    ok: true,
+    message: published ? "Sesión visible para miembros." : "Sesión ocultada a miembros.",
+  };
+}
+
+export async function deleteLearningSessionAction(
+  sessionId: string
+): Promise<DiaADiaActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase.from("learning_sessions").delete().eq("id", sessionId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dia-a-dia");
+  return { ok: true, message: "Sesión eliminada." };
+}
+
+export async function toggleMaterialPublishedAction(
+  materialId: string,
+  published: boolean
+): Promise<DiaADiaActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase
+    .from("materials")
+    .update({ published })
+    .eq("id", materialId);
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dia-a-dia");
+  return {
+    ok: true,
+    message: published ? "Material visible para miembros." : "Material ocultado a miembros.",
+  };
+}
+
+export async function deleteMaterialAction(
+  materialId: string
+): Promise<DiaADiaActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase.from("materials").delete().eq("id", materialId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dia-a-dia");
+  return { ok: true, message: "Material eliminado." };
+}
+
+export async function toggleActivityPublishedAction(
+  activityId: string,
+  published: boolean
+): Promise<DiaADiaActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase
+    .from("activities")
+    .update({ published })
+    .eq("id", activityId);
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dia-a-dia");
+  return {
+    ok: true,
+    message: published ? "Actividad visible para miembros." : "Actividad ocultada a miembros.",
+  };
+}
+
+export async function deleteActivityAction(
+  activityId: string
+): Promise<DiaADiaActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase.from("activities").delete().eq("id", activityId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dia-a-dia");
+  return { ok: true, message: "Actividad eliminada." };
+}
+
+export async function deleteRubricAction(rubricId: string): Promise<DiaADiaActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase.from("rubrics").delete().eq("id", rubricId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dia-a-dia");
+  return { ok: true, message: "Rúbrica eliminada." };
+}
+
+export async function deleteAttendanceSessionAction(
+  attendanceSessionId: string
+): Promise<DiaADiaActionResult> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase
+    .from("attendance_sessions")
+    .delete()
+    .eq("id", attendanceSessionId);
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dia-a-dia/pase-de-lista");
+  return { ok: true, message: "Pase de lista eliminado." };
+}

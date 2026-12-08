@@ -48,7 +48,7 @@ export default async function AdminArchivoPage() {
       const { data } = await supabase
         .from("club_vault_documents")
         .select(
-          "id, title, category, folio, issued_date, notes, storage_path, file_name, mime_type, size_bytes, created_at"
+          "id, title, category, folio, issued_date, notes, storage_path, file_name, mime_type, size_bytes, archived, created_at"
         )
         .order("created_at", { ascending: false });
       docs = (data ?? []) as VaultDocDTO[];

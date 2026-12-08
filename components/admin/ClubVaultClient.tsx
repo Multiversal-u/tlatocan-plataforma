@@ -5,6 +5,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   deleteVaultDocumentAction,
   registerVaultDocumentAction,
+  toggleVaultArchivedAction,
   type VaultCategory,
   type VaultDocDTO,
 } from "@/app/admin/archivo/actions";
@@ -37,6 +38,7 @@ export function ClubVaultClient({
 }) {
   const [docs, setDocs] = useState<VaultDocDTO[]>(initialDocs);
   const [filterCategory, setFilterCategory] = useState<"all" | VaultCategory>("all");
+  const [showArchived, setShowArchived] = useState<boolean>(false);
   const [query, setQuery] = useState("");
   const [uploading, setUploading] = useState(false);
   const [loadingId, setLoadingId] = useState<string | null>(null);
@@ -52,6 +54,7 @@ export function ClubVaultClient({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return docs.filter((d) => {
+      if (!showArchived && d.archived) return false;
       if (filterCategory !== "all" && d.category !== filterCategory) return false;
       if (!q) return true;
       return (
@@ -61,7 +64,7 @@ export function ClubVaultClient({
         d.file_name.toLowerCase().includes(q)
       );
     });
-  }, [docs, filterCategory, query]);
+  }, [docs, filterCategory, query, showArchived]);
 
   const handleUpload = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -197,7 +200,32 @@ export function ClubVaultClient({
     }
   };
 
+  const handleToggleArchive = async (doc: VaultDocDTO) => {
+    const next = !doc.archived;
+    if (!configured) {
+      setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...d, archived: next } : d)));
+      setNotice({
+        type: "ok",
+        text: next ? "Archivo ocultado de la vista principal." : "Archivo restaurado.",
+      });
+      return;
+    }
+    setLoadingId(doc.id);
+    const res = await toggleVaultArchivedAction(doc.id, next);
+    setLoadingId(null);
+    if (res.ok) {
+      setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...d, archived: next } : d)));
+      setNotice({
+        type: "ok",
+        text: next ? "Archivo ocultado (archivado)." : "Archivo visible nuevamente.",
+      });
+    } else {
+      setNotice({ type: "error", text: res.error ?? "No se pudo actualizar." });
+    }
+  };
+
   const handleDelete = async (doc: VaultDocDTO) => {
+    if (!window.confirm(`¿Eliminar definitivamente "${doc.title}" del archivo?`)) return;
     if (!configured) {
       setDocs((prev) => prev.filter((d) => d.id !== doc.id));
       setNotice({ type: "ok", text: "Archivo eliminado de la vista local." });
@@ -326,7 +354,7 @@ export function ClubVaultClient({
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(["all", ...(Object.keys(CATEGORY_LABELS) as VaultCategory[])] as const).map((cat) => (
             <button
               key={cat}
@@ -341,6 +369,17 @@ export function ClubVaultClient({
               {cat === "all" ? "Todos" : CATEGORY_LABELS[cat]}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setShowArchived((v) => !v)}
+            className={`ml-auto cursor-pointer rounded-full px-3 py-1 text-xs transition-colors ${
+              showArchived
+                ? "bg-ladrillo font-medium text-crema"
+                : "border border-marino/20 text-marino/70 hover:border-marino"
+            }`}
+          >
+            {showArchived ? "Ocultando archivados: NO" : "Ver ocultos / archivados"}
+          </button>
         </div>
 
         {filtered.length === 0 ? (
@@ -384,6 +423,15 @@ export function ClubVaultClient({
                     onClick={() => openDocument(doc)}
                   >
                     {loadingId === doc.id ? "Abriendo..." : "Abrir"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingId === doc.id}
+                    onClick={() => handleToggleArchive(doc)}
+                  >
+                    {doc.archived ? "Mostrar" : "Ocultar"}
                   </Button>
                   <Button
                     type="button"

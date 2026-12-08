@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { SupabaseNotice } from "@/components/ui/Primitives";
 import { CreateCommitteeForm } from "@/components/admin/CreateCommitteeForm";
+import { CommitteeAdminActions } from "@/components/admin/CommitteeAdminActions";
 
 interface CommitteeItem {
   id: string;
@@ -87,6 +88,11 @@ export default async function AdminComitesPage() {
                     Veto activo
                   </span>
                 )}
+                {c.status !== "active" && (
+                  <span className="rounded-md border border-ladrillo/40 bg-ladrillo/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-ladrillo">
+                    Oculto ({c.status})
+                  </span>
+                )}
               </div>
               <h3 className="mt-2 text-lg font-medium text-marino">{c.name}</h3>
               <p className="text-xs text-marino/70">
@@ -94,31 +100,39 @@ export default async function AdminComitesPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={`/admin/comites/${c.id}`}
-                className="rounded-[10px] border border-marino/25 px-3.5 py-2 text-xs font-medium text-marino hover:bg-marino/5"
-              >
-                Padrón y tópicos
-              </Link>
-              <Link
-                href={`/mun/${c.slug}`}
-                className="rounded-[10px] border border-marino/25 px-3.5 py-2 text-xs font-medium text-marino hover:bg-marino/5"
-              >
-                Vista Delegado
-              </Link>
-              <Link
-                href={`/mun/${c.slug}/mesa`}
-                className="rounded-[10px] bg-dorado px-3.5 py-2 text-xs font-medium text-marino hover:bg-[#d1ae68]"
-              >
-                Consola Mesa
-              </Link>
-              <Link
-                href={`/mun/${c.slug}/proyeccion`}
-                className="rounded-[10px] bg-marino px-3.5 py-2 text-xs font-medium text-crema hover:bg-marino-elevado"
-              >
-                Proyección
-              </Link>
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href={`/admin/comites/${c.id}`}
+                  className="rounded-[10px] border border-marino/25 px-3.5 py-2 text-xs font-medium text-marino hover:bg-marino/5"
+                >
+                  Padrón y tópicos
+                </Link>
+                <Link
+                  href={`/mun/${c.slug}/documentos`}
+                  className="rounded-[10px] border border-marino/25 px-3.5 py-2 text-xs font-medium text-marino hover:bg-marino/5"
+                >
+                  Documentos
+                </Link>
+                <Link
+                  href={`/mun/${c.slug}/mesa`}
+                  className="rounded-[10px] bg-dorado px-3.5 py-2 text-xs font-medium text-marino hover:bg-[#d1ae68]"
+                >
+                  Consola Mesa
+                </Link>
+                <Link
+                  href={`/mun/${c.slug}/proyeccion`}
+                  className="rounded-[10px] bg-marino px-3.5 py-2 text-xs font-medium text-crema hover:bg-marino-elevado"
+                >
+                  Proyección
+                </Link>
+              </div>
+              <CommitteeAdminActions
+                committeeId={c.id}
+                committeeName={c.name}
+                status={c.status}
+                configured={configured}
+              />
             </div>
           </article>
         ))}

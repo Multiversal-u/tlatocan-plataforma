@@ -24,6 +24,7 @@ export interface VaultDocDTO {
   file_name: string;
   mime_type: string;
   size_bytes: number;
+  archived?: boolean;
   created_at: string;
   demo_url?: string;
 }
@@ -120,6 +121,24 @@ export async function deleteVaultDocumentAction(id: string): Promise<{
   if (delErr) return { ok: false, error: delErr.message };
 
   await supabase.storage.from("club-vault").remove([existing.storage_path]);
+  revalidatePath("/admin/archivo");
+  return { ok: true };
+}
+
+export async function toggleVaultArchivedAction(
+  id: string,
+  archived: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  await requireClubAdminProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ok: false, error: "Supabase no está configurado." };
+
+  const { error } = await supabase
+    .from("club_vault_documents")
+    .update({ archived })
+    .eq("id", id);
+
+  if (error) return { ok: false, error: error.message };
   revalidatePath("/admin/archivo");
   return { ok: true };
 }
