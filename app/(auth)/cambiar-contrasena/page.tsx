@@ -2,6 +2,7 @@
 
 import React, { useActionState } from "react";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 import { Button, Input } from "@/components/ui/Primitives";
 import { changePasswordAction, type AuthActionState } from "../actions";
 
@@ -15,11 +16,7 @@ export default function CambiarContrasenaPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-crema text-marino">
-      <header className="bg-marino py-5">
-        <div className="mx-auto max-w-[960px] px-6">
-          <TlatocanLogo variant="reverse-horizontal" size="sm" />
-        </div>
-      </header>
+      <SiteHeader logo={<TlatocanLogo variant="lockup" size="md" priority />} />
 
       <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center px-6 py-14">
         <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">

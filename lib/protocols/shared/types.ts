@@ -79,5 +79,6 @@ export interface VoteEvaluation {
   vetoed: boolean;
   vetoedBy: string[];
   autoApprovedUnanimous: boolean;
+  abstentionsExceededHalf: boolean;
   result: "approved" | "rejected" | "vetoed";
 }

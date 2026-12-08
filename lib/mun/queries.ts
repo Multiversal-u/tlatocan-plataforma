@@ -5,6 +5,7 @@ import type {
   CommitteeDTO,
   CommitteeLivePayload,
   CommitteeStaffDTO,
+  MunDocCategory,
   MunDocumentDTO,
 } from "./demo";
 import { DEMO_COMMITTEES, getDemoCommitteeBySlug } from "./demo";
@@ -13,6 +14,7 @@ import type { DelegationRecord, ProtocolEngine } from "@/lib/protocols/shared/ty
 export interface CommitteeAccessContext {
   committee: CommitteeDTO;
   isOperator: boolean; // Mesa del comité específico o Mesa Directiva del Club
+  isClubAdmin: boolean;
   staffRole: CommitteeStaffDTO["staff_role"] | null;
   myDelegation: DelegationRecord | null;
   livePayload: CommitteeLivePayload | null;
@@ -126,6 +128,7 @@ export async function loadCommitteeContextBySlug(
     return {
       committee: demo,
       isOperator: true,
+      isClubAdmin: true,
       staffRole: "president",
       myDelegation: demo.delegations[5] ?? demo.delegations[0] ?? null,
       livePayload: null,
@@ -143,47 +146,59 @@ export async function loadCommitteeContextBySlug(
 
   if (!committeeRow) return null;
 
-  const [topicsRes, membersRes, delegationsRes, docsRes, stateRes] = await Promise.all([
-    supabase
-      .from("committee_topics")
-      .select("id, position, title, background_summary")
-      .eq("committee_id", committeeRow.id)
-      .order("position"),
-    supabase
-      .from("committee_members")
-      .select("id, user_id, kind, staff_role, profiles(full_name)")
-      .eq("committee_id", committeeRow.id),
-    supabase
-      .from("delegations")
-      .select("id, name, sort_key, delegation_type, standing, award_ineligible, member_id")
-      .eq("committee_id", committeeRow.id)
-      .order("sort_key"),
-    supabase
-      .from("mun_documents")
-      .select("id, committee_id, category, title, file_name, size_bytes, delegation_id, created_at")
-      .or(`committee_id.is.null,committee_id.eq.${committeeRow.id}`)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("committee_state")
-      .select("payload")
-      .eq("committee_id", committeeRow.id)
-      .maybeSingle(),
-  ]);
+  const [topicsRes, membersRes, staffRpcRes, delegationsRes, docsRes, stateRes] =
+    await Promise.all([
+      supabase
+        .from("committee_topics")
+        .select("id, position, title, description, historical_cutoff, is_current")
+        .eq("committee_id", committeeRow.id)
+        .order("position"),
+      supabase
+        .from("committee_members")
+        .select("id, user_id, kind, staff_role, profiles(full_name)")
+        .eq("committee_id", committeeRow.id),
+      supabase.rpc("get_committee_staff", { p_committee_id: committeeRow.id }),
+      supabase
+        .from("delegations")
+        .select("id, name, sort_key, delegation_type, standing, award_ineligible, member_id")
+        .eq("committee_id", committeeRow.id)
+        .order("sort_key"),
+      supabase
+        .from("mun_documents")
+        .select(
+          "id, committee_id, scope, category, title, storage_path, size_bytes, visibility, owner_delegation_id, created_at"
+        )
+        .or(`committee_id.is.null,committee_id.eq.${committeeRow.id}`)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("committee_state")
+        .select("payload")
+        .eq("committee_id", committeeRow.id)
+        .maybeSingle(),
+    ]);
 
   const myMembership = (membersRes.data ?? []).find((m) => m.user_id === profile.id);
   const isClubAdmin = profile.account_level === "club_admin";
   const isOperator = isClubAdmin || myMembership?.kind === "staff";
 
-  const staff: CommitteeStaffDTO[] = (membersRes.data ?? [])
-    .filter((m) => m.kind === "staff" && m.staff_role)
-    .map((m) => {
-      const prof = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
-      return {
-        id: m.id,
-        full_name: (prof as { full_name?: string } | null)?.full_name ?? "Integrante de Mesa",
-        staff_role: m.staff_role as CommitteeStaffDTO["staff_role"],
-      };
-    });
+  // Preferir RPC seguro get_committee_staff (resuelve nombres incluso para delegados/externos)
+  const rpcStaff = Array.isArray(staffRpcRes.data)
+    ? (staffRpcRes.data as CommitteeStaffDTO[])
+    : [];
+
+  const staff: CommitteeStaffDTO[] =
+    rpcStaff.length > 0
+      ? rpcStaff
+      : (membersRes.data ?? [])
+          .filter((m) => m.kind === "staff" && m.staff_role)
+          .map((m) => {
+            const prof = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
+            return {
+              id: m.id,
+              full_name: (prof as { full_name?: string } | null)?.full_name ?? "Integrante de Mesa",
+              staff_role: m.staff_role as CommitteeStaffDTO["staff_role"],
+            };
+          });
 
   const delegations: DelegationRecord[] = (delegationsRes.data ?? []).map((d) => ({
     id: d.id,
@@ -201,6 +216,19 @@ export async function loadCommitteeContextBySlug(
     ? delegations.find((d) => d.id === myDelRow.id) ?? null
     : null;
 
+  const documents: MunDocumentDTO[] = (docsRes.data ?? []).map((d) => ({
+    id: d.id,
+    committee_id: d.committee_id,
+    scope: d.scope as MunDocumentDTO["scope"],
+    category: d.category as MunDocCategory,
+    title: d.title,
+    file_name: String(d.storage_path ?? "").split("/").pop() ?? `${d.title}.pdf`,
+    size_bytes: Number(d.size_bytes ?? 0),
+    visibility: d.visibility as MunDocumentDTO["visibility"],
+    owner_delegation_id: d.owner_delegation_id,
+    created_at: d.created_at,
+  }));
+
   const committee: CommitteeDTO = {
     id: committeeRow.id,
     slug: committeeRow.slug,
@@ -210,15 +238,23 @@ export async function loadCommitteeContextBySlug(
     engine: committeeRow.engine as ProtocolEngine,
     status: committeeRow.status as CommitteeDTO["status"],
     config: (committeeRow.config ?? {}) as CommitteeDTO["config"],
-    topics: topicsRes.data ?? [],
+    topics: (topicsRes.data ?? []).map((t) => ({
+      id: t.id,
+      position: t.position,
+      title: t.title,
+      description: t.description ?? "",
+      historical_cutoff: t.historical_cutoff ?? null,
+      is_current: Boolean(t.is_current),
+    })),
     staff,
     delegations,
-    documents: (docsRes.data ?? []) as MunDocumentDTO[],
+    documents,
   };
 
   return {
     committee,
     isOperator,
+    isClubAdmin,
     staffRole: (myMembership?.staff_role as CommitteeStaffDTO["staff_role"] | null) ?? null,
     myDelegation,
     livePayload: (stateRes.data?.payload as CommitteeLivePayload | null) ?? null,

@@ -34,7 +34,7 @@ export async function GET(
   // RLS en mun_documents garantiza que el usuario solo lea documentos de sus comités o handbooks generales
   const { data: doc, error } = await supabase
     .from("mun_documents")
-    .select("id, title, file_name, storage_path")
+    .select("id, title, storage_path")
     .eq("id", id)
     .single();
 
@@ -53,10 +53,12 @@ export async function GET(
     );
   }
 
+  const fileName = doc.storage_path.split("/").pop() ?? `${doc.title}.pdf`;
+
   return NextResponse.json({
     id: doc.id,
     title: doc.title,
-    fileName: doc.file_name,
+    fileName,
     url: signed.signedUrl,
     expiresInSeconds: 120,
   });

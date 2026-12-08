@@ -16,17 +16,27 @@ export const UN_POINTS = [
 ] as const;
 
 export const UN_YIELD_OPTIONS = [
-  { key: "questions", label: "Ceder a preguntas" },
+  { key: "questions", label: "Ceder a preguntas (con subsecuente)" },
   { key: "comments", label: "Ceder a comentarios" },
   { key: "chair", label: "Ceder a la Mesa" },
+] as const;
+
+export const UN_PROCEDURAL_MOTIONS = [
+  { key: "open_session", label: "Abrir sesión" },
+  { key: "set_agenda", label: "Establecer agenda (orden de tópicos)" },
+  { key: "official_positions", label: "Ronda de posicionamientos oficiales (A–Z)" },
+  { key: "open_speakers", label: "Establecer Lista de Oradores" },
+  { key: "extraordinary_questions", label: "Sesión extraordinaria de 2 preguntas (+ subsecuente)" },
+  { key: "read_draft", label: "Leer Posible Anteproyecto de Resolución" },
+  { key: "close_session", label: "Cerrar sesión" },
 ] as const;
 
 export const UN_RESOLUTION_STAGES = [
   { key: "possible_working_paper", label: "Posible Hoja de Trabajo (aval 1/3)" },
   { key: "working_paper", label: "Hoja de Trabajo" },
   { key: "possible_draft", label: "Posible Anteproyecto (3 patrocinadores)" },
-  { key: "draft", label: "Anteproyecto de Resolución" },
-  { key: "resolution", label: "Resolución Oficial" },
+  { key: "draft", label: "Anteproyecto de Resolución (aprobado en foro)" },
+  { key: "resolution", label: "Resolución Oficial (aprobada por Secretariado)" },
 ] as const;
 
 /**

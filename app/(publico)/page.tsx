@@ -1,45 +1,49 @@
 import Link from "next/link";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-crema text-marino">
-      {/* Cápsula flotante de navegación — siempre marino translúcido para alto contraste del logo */}
-      <header className="sticky top-0 z-40 px-4 pt-5 sm:px-10">
-        <nav
-          aria-label="Navegación pública"
-          className="glass-navy mx-auto flex h-16 max-w-[1320px] items-center justify-between rounded-full px-5 sm:px-7"
-        >
-          <Link href="/" className="shrink-0">
-            <TlatocanLogo variant="reverse-horizontal" size="sm" />
+      {/* Barra institucional a todo el ancho, pegada al contenido (sin cápsula flotante ni hueco) */}
+      <SiteHeader
+        logo={
+          <Link href="/" aria-label="Club de Debate Tlatocan — inicio" className="flex items-center">
+            <TlatocanLogo variant="lockup" size="md" priority />
           </Link>
-
-          <div className="hidden items-center gap-9 text-sm font-light text-crema/90 md:flex">
-            <a href="#club" className="transition-colors hover:text-dorado">
-              El club
-            </a>
-            <a href="#protocolos" className="transition-colors hover:text-dorado">
-              Protocolos
-            </a>
-            <a href="#entrar" className="transition-colors hover:text-dorado">
-              Cómo entrar
-            </a>
-          </div>
-
+        }
+        center={
+          <>
+            {[
+              ["#club", "El club"],
+              ["#protocolos", "Protocolos"],
+              ["#entrar", "Cómo entrar"],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className="rounded-full px-4 py-2 text-sm font-light text-crema/90 transition-colors hover:text-dorado"
+              >
+                {label}
+              </a>
+            ))}
+          </>
+        }
+        actions={
           <Link
             href="/login"
             className="rounded-full bg-dorado px-5 py-2.5 text-sm font-medium text-marino transition-all hover:bg-[#d1ae68] active:scale-[0.98]"
           >
             Iniciar sesión
           </Link>
-        </nav>
-      </header>
+        }
+      />
 
       <main>
         {/* HERO ASIMÉTRICO 7/5 */}
         <section
           id="club"
-          className="mx-auto grid max-w-[1320px] grid-cols-1 gap-12 px-6 pt-12 pb-20 sm:px-10 lg:grid-cols-12 lg:items-stretch lg:gap-14 lg:pt-16 lg:pb-28"
+          className="mx-auto grid max-w-[1320px] grid-cols-1 gap-12 px-6 pt-10 pb-20 sm:px-10 lg:grid-cols-12 lg:items-stretch lg:gap-14 lg:pt-12 lg:pb-28"
         >
           <div className="flex flex-col justify-center lg:col-span-7">
             <div className="flex items-center gap-3.5">
@@ -92,11 +96,7 @@ export default function LandingPage() {
                 <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-dorado">
                   Tres espacios, una sola cuenta
                 </span>
-                <img
-                  src="/brand/logo-reverse.svg"
-                  alt="Emblema Club de Debate Tlatocan"
-                  className="h-32 w-auto shrink-0 sm:h-36"
-                />
+                <TlatocanLogo variant="vertical-reverse" size="lg" className="-mt-1" />
               </div>
 
               <div className="mt-8 space-y-4">
@@ -294,7 +294,7 @@ export default function LandingPage() {
       {/* Pie institucional marino */}
       <footer className="bg-marino py-12 text-crema">
         <div className="mx-auto flex max-w-[1320px] flex-col items-start justify-between gap-6 px-6 sm:flex-row sm:items-center sm:px-10">
-          <TlatocanLogo variant="reverse-horizontal" size="lg" />
+          <TlatocanLogo variant="lockup" size="lg" />
           <p className="max-w-md text-xs font-light leading-[1.7] text-crema/70 sm:text-right">
             Facultad de Contaduría y Administración, Universidad Nacional Autónoma de México.
             Agrupación estudiantil académica y apartidista.

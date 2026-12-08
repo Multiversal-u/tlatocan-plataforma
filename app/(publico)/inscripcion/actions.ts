@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { clubApplicationSchema } from "@/lib/validators";
 
 export interface ApplicationActionState {
@@ -67,7 +68,9 @@ export async function submitClubApplicationAction(
     };
   }
 
-  const { error: appErr } = await supabase.from("club_applications").insert({
+  // Usar cliente de servicio si está disponible para guardar la solicitud aunque no haya sesión inmediata
+  const writer = createSupabaseAdminClient() ?? supabase;
+  const { error: appErr } = await writer.from("club_applications").insert({
     user_id: signUpData.user.id,
     account_number: parsed.data.accountNumber,
     degree: parsed.data.degree,
@@ -83,6 +86,10 @@ export async function submitClubApplicationAction(
       error:
         "Tu cuenta fue creada en estado pendiente, pero ocurrió un problema al guardar los datos de solicitud. Contacta a la Mesa Directiva.",
     };
+  }
+
+  if (!signUpData.session) {
+    redirect("/login?registered=1");
   }
 
   redirect("/pendiente");

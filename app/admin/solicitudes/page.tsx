@@ -29,7 +29,7 @@ export default async function AdminSolicitudesPage() {
       const { data } = await supabase
         .from("club_applications")
         .select(
-          "id, account_number, degree, semester, shift, phone, prior_experience, status, created_at, profiles(full_name, email)"
+          "id, account_number, degree, semester, shift, phone, prior_experience, status, created_at, profiles!club_applications_user_id_fkey(full_name, email)"
         )
         .order("created_at", { ascending: false });
       rows = (data ?? []) as unknown as AppRow[];

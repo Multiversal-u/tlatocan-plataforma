@@ -143,9 +143,30 @@ export function ProjectionBoard({
       <div className="grid flex-1 grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
         <section className="space-y-8 lg:col-span-8">
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado">
-              Tópico en discusión
-            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado">
+                Tópico en discusión
+              </p>
+              {state.historicalCutoff ? (
+                <span className="rounded-full border border-dorado/40 bg-dorado/15 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
+                  Corte histórico: {state.historicalCutoff}
+                </span>
+              ) : null}
+              {state.electronicDevicesAuthorized ? (
+                <span className="rounded-full border border-crema/25 bg-crema/10 px-3 py-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-crema">
+                  Dispositivos autorizados para redacción
+                </span>
+              ) : null}
+              {state.sessionStatus === "suspended" ? (
+                <span className="rounded-full border border-dorado/50 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
+                  Sesión pospuesta · Espacio no protocolario
+                </span>
+              ) : state.sessionStatus === "closed" ? (
+                <span className="rounded-full bg-ladrillo px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-crema">
+                  Sesión cerrada
+                </span>
+              ) : null}
+            </div>
             <p className="text-base font-light text-crema/85 sm:text-lg">
               {state.activeTopicTitle}
             </p>
@@ -316,6 +337,12 @@ export function ProjectionBoard({
                   </p>
                 </div>
               </div>
+
+              {state.activeVote.abstentionsExceededHalf ? (
+                <div className="rounded-[10px] border border-ladrillo-suave/40 bg-ladrillo/20 px-3 py-2 text-[11px] text-ladrillo-suave">
+                  Aviso ONU: las abstenciones superan el 50% de los posibles votos.
+                </div>
+              ) : null}
 
               {state.activeVote.result !== "open" ? (
                 <div

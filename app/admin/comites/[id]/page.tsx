@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { DEMO_COMMITTEES, STAFF_ROLE_LABELS } from "@/lib/mun/demo";
+import { DEMO_COMMITTEES, MAX_COMMITTEE_TOPICS, STAFF_ROLE_LABELS } from "@/lib/mun/demo";
 import {
   addCommitteeTopicAction,
   addVacantDelegationAction,
   assignCommitteeParticipantAction,
+  deleteCommitteeTopicAction,
 } from "@/app/(app)/mun/actions";
 import { Button, Input, Select, SupabaseNotice } from "@/components/ui/Primitives";
 
@@ -224,30 +225,68 @@ export default async function AdminCommitteeDetailPage({
         <section className="space-y-6 lg:col-span-6">
           <div className="rounded-[20px] border border-marino/12 bg-crema-elevada p-6 space-y-4">
             <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-marino">
-              Tópicos del comité ({topics.length})
+              Tópicos del comité ({topics.length} / {MAX_COMMITTEE_TOPICS})
             </h3>
-            <form
-              action={async (fd) => {
-                "use server";
-                if (!isSupabaseConfigured()) return;
-                await addCommitteeTopicAction(fd);
-              }}
-              className="flex gap-2"
-            >
-              <input type="hidden" name="committeeId" value={committee.id} />
-              <input type="hidden" name="position" value={topics.length + 1} />
-              <Input name="title" placeholder="Nuevo tópico de discusión" required />
-              <Button type="submit" size="sm" disabled={!configured}>
-                Agregar
-              </Button>
-            </form>
+            {topics.length < MAX_COMMITTEE_TOPICS ? (
+              <form
+                action={async (fd) => {
+                  "use server";
+                  if (!isSupabaseConfigured()) return;
+                  await addCommitteeTopicAction(fd);
+                }}
+                className="flex flex-wrap gap-2"
+              >
+                <input type="hidden" name="committeeId" value={committee.id} />
+                <input type="hidden" name="committeeSlug" value={committee.slug} />
+                <Input
+                  name="title"
+                  placeholder={`Nuevo tópico (${topics.length + 1} de ${MAX_COMMITTEE_TOPICS})`}
+                  required
+                  className="flex-1"
+                />
+                <Input
+                  name="historicalCutoff"
+                  type="date"
+                  title="Fecha de corte histórica opcional"
+                  className="w-40"
+                />
+                <Button type="submit" size="sm" disabled={!configured}>
+                  Agregar
+                </Button>
+              </form>
+            ) : (
+              <p className="text-xs text-marino/65">
+                Máximo de {MAX_COMMITTEE_TOPICS} tópicos alcanzado.
+              </p>
+            )}
             <ul className="space-y-2 text-sm">
               {topics.map((t) => (
                 <li
                   key={t.id}
-                  className="rounded-[10px] border border-marino/10 bg-crema px-3.5 py-2 text-marino"
+                  className="flex items-center justify-between gap-2 rounded-[10px] border border-marino/10 bg-crema px-3.5 py-2 text-marino"
                 >
-                  <strong>Tópico {t.position}:</strong> {t.title}
+                  <span>
+                    <strong>Tópico {t.position}:</strong> {t.title}
+                  </span>
+                  <form
+                    action={async () => {
+                      "use server";
+                      if (!isSupabaseConfigured()) return;
+                      await deleteCommitteeTopicAction({
+                        topicId: t.id,
+                        committeeId: committee.id,
+                        committeeSlug: committee.slug,
+                      });
+                    }}
+                  >
+                    <button
+                      type="submit"
+                      disabled={!configured}
+                      className="cursor-pointer text-xs text-ladrillo hover:underline disabled:opacity-40"
+                    >
+                      Eliminar
+                    </button>
+                  </form>
                 </li>
               ))}
             </ul>

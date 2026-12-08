@@ -221,6 +221,7 @@ export default async function DiaADiaPage() {
       for (const sub of submissionsRes.data ?? []) {
         const prof = Array.isArray(sub.profiles) ? sub.profiles[0] : sub.profiles;
         const list = subsByActivity.get(sub.activity_id) ?? [];
+        const canSeeGrade = isAdmin || sub.feedback_released;
         list.push({
           id: sub.id,
           activity_id: sub.activity_id,
@@ -230,8 +231,8 @@ export default async function DiaADiaPage() {
           link_kind: sub.link_kind,
           comment: sub.comment,
           submitted_at: sub.submitted_at,
-          feedback: sub.feedback,
-          score: sub.score !== null ? Number(sub.score) : null,
+          feedback: canSeeGrade ? sub.feedback : null,
+          score: canSeeGrade && sub.score !== null ? Number(sub.score) : null,
           feedback_released: sub.feedback_released,
         });
         subsByActivity.set(sub.activity_id, list);

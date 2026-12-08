@@ -5,11 +5,15 @@ import type {
   SanctionRecord,
 } from "@/lib/protocols/shared/types";
 
+export const MAX_COMMITTEE_TOPICS = 3;
+
 export interface CommitteeTopicDTO {
   id: string;
   position: number;
   title: string;
-  background_summary: string;
+  description: string;
+  historical_cutoff?: string | null;
+  is_current?: boolean;
 }
 
 export interface CommitteeStaffDTO {
@@ -18,22 +22,26 @@ export interface CommitteeStaffDTO {
   staff_role: "president" | "vice_president" | "moderator" | "conference_officer";
 }
 
+export type MunDocCategory =
+  | "handbook"
+  | "committee_guide"
+  | "protocol"
+  | "position_paper"
+  | "working_paper"
+  | "draft_resolution"
+  | "resolution"
+  | "other";
+
 export interface MunDocumentDTO {
   id: string;
   committee_id: string | null;
-  category:
-    | "handbook_general"
-    | "committee_guide"
-    | "protocol"
-    | "position_paper"
-    | "working_paper"
-    | "draft_resolution"
-    | "resolution"
-    | "other";
+  scope?: "general" | "committee";
+  category: MunDocCategory;
   title: string;
   file_name: string;
   size_bytes: number;
-  delegation_id?: string | null;
+  visibility?: "participants" | "staff_only" | "owner_and_staff";
+  owner_delegation_id?: string | null;
   created_at: string;
   demo_url?: string;
 }
@@ -62,7 +70,10 @@ export interface CommitteeLivePayload {
   acronym: string;
   engine: ProtocolEngine;
   sessionNumber: number;
+  sessionStatus?: "open" | "suspended" | "closed";
+  electronicDevicesAuthorized?: boolean;
   activeTopicTitle: string;
+  historicalCutoff?: string | null;
   phaseLabel: string;
   currentSpeakerName: string | null;
   currentSpeakerBadge?: string | null;
@@ -98,6 +109,7 @@ export interface CommitteeLivePayload {
     result: "open" | "approved" | "rejected" | "vetoed";
     vetoedBy: string[];
     autoApprovedUnanimous?: boolean;
+    abstentionsExceededHalf?: boolean;
   } | null;
   updatedAt: string;
 }
@@ -109,8 +121,8 @@ export const STAFF_ROLE_LABELS: Record<CommitteeStaffDTO["staff_role"], string> 
   conference_officer: "Oficial de Conferencias",
 };
 
-export const DOC_CATEGORY_LABELS: Record<MunDocumentDTO["category"], string> = {
-  handbook_general: "Handbook general",
+export const DOC_CATEGORY_LABELS: Record<MunDocCategory, string> = {
+  handbook: "Handbook general",
   committee_guide: "Guía de comité",
   protocol: "Protocolo oficial",
   position_paper: "Hoja de postura",
@@ -136,15 +148,19 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
         id: "t-csonu-1",
         position: 1,
         title: "Seguridad marítima y resiliencia de cadenas de suministro en el Mar Rojo",
-        background_summary:
+        description:
           "Evaluación de corredores comerciales, protección a buques mercantes y coordinación multilateral bajo el Capítulo VII.",
+        historical_cutoff: null,
+        is_current: true,
       },
       {
         id: "t-csonu-2",
         position: 2,
         title: "Gobernanza internacional de sistemas autónomos en zonas de conflicto",
-        background_summary:
+        description:
           "Estándares mínimos de control humano y mecanismos de verificación técnica.",
+        historical_cutoff: null,
+        is_current: false,
       },
     ],
     staff: [
@@ -168,7 +184,8 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
       {
         id: "doc-1",
         committee_id: null,
-        category: "handbook_general",
+        scope: "general",
+        category: "handbook",
         title: "Handbook General · Tlatocan MUN FCA UNAM",
         file_name: "Handbook-General-Tlatocan.pdf",
         size_bytes: 2_450_000,
@@ -177,6 +194,7 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
       {
         id: "doc-2",
         committee_id: "demo-csonu",
+        scope: "committee",
         category: "protocol",
         title: "Protocolo Oficial ONU · Reglas de Procedimiento",
         file_name: "Protocolo-ONU-Tlatocan.pdf",
@@ -186,6 +204,7 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
       {
         id: "doc-3",
         committee_id: "demo-csonu",
+        scope: "committee",
         category: "committee_guide",
         title: "Guía de Estudio CSONU · Tópico A: Seguridad Marítima",
         file_name: "Guia-CSONU-Topico-A.pdf",
@@ -200,7 +219,7 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
     name: "Cámara de Diputados del H. Congreso de la Unión",
     acronym: "DIPUTADOS",
     description:
-      "Simulación legislativa bajo Protocolo Plenario / Parlamentario con Debate Formal, Debate Simple, Comité de Escritura, Round Robin tras crisis, Notas Diplomáticas y votación económica o nominal.",
+      "Simulación legislativa bajo Protocolo Plenario / Parlamentario (APEMUN) con Debate Formal, Debate Simple, Comité de Escritura, Round Robin tras crisis, Notas Diplomáticas y votación económica o nominal.",
     engine: "plenary",
     status: "active",
     config: { veto_enabled: false, established_total: 10 },
@@ -209,8 +228,10 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
         id: "t-dip-1",
         position: 1,
         title: "Reforma integral para la digitalización fiscal de MiPyMEs y simplificación administrativa",
-        background_summary:
+        description:
           "Dictamen en discusión sobre incentivos contables, cumplimiento electrónico y protección de datos empresariales.",
+        historical_cutoff: null,
+        is_current: true,
       },
     ],
     staff: [
@@ -235,7 +256,8 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
       {
         id: "doc-4",
         committee_id: null,
-        category: "handbook_general",
+        scope: "general",
+        category: "handbook",
         title: "Handbook General · Tlatocan MUN FCA UNAM",
         file_name: "Handbook-General-Tlatocan.pdf",
         size_bytes: 2_450_000,
@@ -244,6 +266,7 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
       {
         id: "doc-5",
         committee_id: "demo-diputados",
+        scope: "committee",
         category: "protocol",
         title: "Protocolo Plenario / Parlamentario · Tlatocan",
         file_name: "Protocolo-Plenario-Tlatocan.pdf",
@@ -253,6 +276,7 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
       {
         id: "doc-6",
         committee_id: "demo-diputados",
+        scope: "committee",
         category: "committee_guide",
         title: "Dictamen Base · Digitalización Fiscal para MiPyMEs",
         file_name: "Dictamen-Base-Diputados.pdf",

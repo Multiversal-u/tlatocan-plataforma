@@ -3,6 +3,7 @@
 import React, { useActionState } from "react";
 import Link from "next/link";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 import { Button, Input, Select, Textarea } from "@/components/ui/Primitives";
 import { FCA_DEGREES } from "@/lib/validators";
 import {
@@ -20,19 +21,21 @@ export default function InscripcionPage() {
 
   return (
     <div className="min-h-screen bg-crema text-marino">
-      <header className="bg-marino py-5 text-crema">
-        <div className="mx-auto flex max-w-[1160px] items-center justify-between px-6">
-          <Link href="/">
-            <TlatocanLogo variant="reverse-horizontal" size="sm" />
+      <SiteHeader
+        logo={
+          <Link href="/" aria-label="Club de Debate Tlatocan — inicio" className="flex items-center">
+            <TlatocanLogo variant="lockup" size="md" priority />
           </Link>
+        }
+        actions={
           <Link
             href="/login"
-            className="rounded-full border border-crema/20 px-4 py-1.5 text-xs font-medium text-crema hover:bg-crema/10"
+            className="rounded-full border border-crema/25 px-4 py-2 text-xs font-medium text-crema hover:bg-crema/10"
           >
             Ya tengo cuenta
           </Link>
-        </div>
-      </header>
+        }
+      />
 
       <main className="mx-auto grid max-w-[1160px] grid-cols-1 gap-12 px-6 py-12 lg:grid-cols-12">
         <aside className="lg:col-span-4">

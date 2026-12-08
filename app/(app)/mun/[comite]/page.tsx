@@ -24,6 +24,7 @@ export default async function CommitteeDelegatePage({
       configured={configured}
       committee={ctx.committee}
       isOperator={ctx.isOperator}
+      isClubAdmin={ctx.isClubAdmin}
       myDelegation={ctx.myDelegation}
       initialLivePayload={ctx.livePayload}
     />

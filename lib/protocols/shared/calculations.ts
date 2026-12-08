@@ -137,13 +137,17 @@ export function getEligibleVoters(params: {
 
 /**
  * Valida la captura de un voto según ronda y protocolo.
+ * - ONU (p. 10): derecho a explicación solo en Ronda 1 (A favor / En contra).
+ * - Plenario (APEMUN Art. 1.10): derecho a explicación en Ronda 1 y Ronda 2 (A favor / En contra).
+ * - Ronda 3: únicamente A favor o En contra (sin abstenciones ni pasar).
  */
 export function validateBallot(params: {
+  engine?: ProtocolEngine;
   roundNo: 1 | 2 | 3;
   choice: BallotChoice;
   explanationRight?: boolean;
 }): { valid: boolean; reason?: string } {
-  const { roundNo, choice, explanationRight = false } = params;
+  const { engine = "un", roundNo, choice, explanationRight = false } = params;
 
   if (roundNo === 3 && (choice === "abstain" || choice === "pass")) {
     return {
@@ -152,10 +156,16 @@ export function validateBallot(params: {
     };
   }
 
-  if (explanationRight && roundNo !== 1) {
+  const explanationAllowed =
+    engine === "plenary" ? roundNo === 1 || roundNo === 2 : roundNo === 1;
+
+  if (explanationRight && !explanationAllowed) {
     return {
       valid: false,
-      reason: "El derecho a explicación solo se habilita en la primera ronda.",
+      reason:
+        engine === "plenary"
+          ? "En Plenario el derecho a explicación solo se habilita en la primera y segunda ronda."
+          : "En Protocolo ONU el derecho a explicación solo se habilita en la primera ronda.",
     };
   }
 
@@ -275,6 +285,10 @@ export function evaluateVote(params: {
     ? "approved"
     : "rejected";
 
+  // Regla ONU p. 6: alerta informativa cuando las abstenciones superan el 50% de los posibles votos
+  const abstentionsExceededHalf =
+    engine === "un" && eligibleCount > 0 && votesAbstain > eligibleCount / 2;
+
   return {
     votesFor,
     votesAgainst,
@@ -286,6 +300,7 @@ export function evaluateVote(params: {
     vetoed,
     vetoedBy,
     autoApprovedUnanimous,
+    abstentionsExceededHalf,
     result,
   };
 }

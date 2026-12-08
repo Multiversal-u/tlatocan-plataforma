@@ -165,13 +165,22 @@ export async function createActivityAction(
     return { ok: false, error: "El enlace de apoyo debe comenzar con https://." };
   }
 
+  let dueAtIso: string | null = null;
+  if (dueAtRaw) {
+    const parsedDate = new Date(dueAtRaw);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return { ok: false, error: "La fecha límite proporcionada no es válida." };
+    }
+    dueAtIso = parsedDate.toISOString();
+  }
+
   const { error } = await supabase.from("activities").insert({
     session_id: sessionId,
     title,
     instructions,
     external_url: externalUrlRaw || null,
     rubric_id: rubricIdRaw || null,
-    due_at: dueAtRaw ? new Date(dueAtRaw).toISOString() : null,
+    due_at: dueAtIso,
     max_points: Number.isFinite(maxPoints) && maxPoints > 0 ? maxPoints : 100,
     published: true,
     created_by: admin.id,

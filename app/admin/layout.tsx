@@ -8,6 +8,7 @@ const ADMIN_TABS = [
   { href: "/admin/solicitudes", label: "Solicitudes al club" },
   { href: "/admin/externos", label: "Externos MUN" },
   { href: "/admin/comites", label: "Comités MUN y Plenario" },
+  { href: "/admin/archivo", label: "Archivo y oficios" },
   { href: "/dia-a-dia", label: "Gestión Día a día" },
 ];
 

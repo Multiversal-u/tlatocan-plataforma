@@ -163,12 +163,33 @@ describe("Reglas de votación ONU y Plenario", () => {
     expect(res.result).toBe("approved");
   });
 
-  it("Rondas 1, 2 y 3: valida derecho a explicación y exclusión de abstenciones en ronda 3", () => {
-    expect(validateBallot({ roundNo: 1, choice: "for", explanationRight: true }).valid).toBe(true);
-    expect(validateBallot({ roundNo: 1, choice: "abstain", explanationRight: true }).valid).toBe(false);
-    expect(validateBallot({ roundNo: 2, choice: "for", explanationRight: true }).valid).toBe(false);
+  it("Rondas 1, 2 y 3: valida derecho a explicación (R1 ONU; R1-R2 Plenario) y exclusión de abstenciones en ronda 3", () => {
+    expect(validateBallot({ engine: "un", roundNo: 1, choice: "for", explanationRight: true }).valid).toBe(true);
+    expect(validateBallot({ engine: "un", roundNo: 1, choice: "abstain", explanationRight: true }).valid).toBe(false);
+    expect(validateBallot({ engine: "un", roundNo: 2, choice: "for", explanationRight: true }).valid).toBe(false);
+    expect(validateBallot({ engine: "plenary", roundNo: 2, choice: "for", explanationRight: true }).valid).toBe(true);
+    expect(validateBallot({ engine: "plenary", roundNo: 3, choice: "for", explanationRight: true }).valid).toBe(false);
     expect(validateBallot({ roundNo: 3, choice: "abstain" }).valid).toBe(false);
     expect(validateBallot({ roundNo: 3, choice: "against" }).valid).toBe(true);
+  });
+
+  it("ONU p. 6: activa aviso cuando las abstenciones superan el 50% de posibles votos", () => {
+    const eligible = sampleDelegations.slice(0, 5);
+    const res = evaluateVote({
+      engine: "un",
+      subjectType: "motion",
+      majorityKind: "simple",
+      roundNo: 1,
+      eligibleDelegations: eligible,
+      ballots: [
+        { delegationId: "us", choice: "for" },
+        { delegationId: "fr", choice: "against" },
+        { delegationId: "mx", choice: "abstain" },
+        { delegationId: "br", choice: "abstain" },
+        { delegationId: "jp", choice: "abstain" },
+      ],
+    });
+    expect(res.abstentionsExceededHalf).toBe(true);
   });
 
   it("Observadores votan mociones pero quedan excluidos de documentos oficiales y Ronda 3", () => {

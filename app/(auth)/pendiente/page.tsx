@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
+import { SiteHeader } from "@/components/layout/SiteHeader";
 import { getCurrentProfile } from "@/lib/auth/guards";
 import { signOutAction } from "../actions";
 import { Button } from "@/components/ui/Primitives";
@@ -10,21 +11,23 @@ export default async function PendientePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-crema text-marino">
-      <header className="bg-marino py-5">
-        <div className="mx-auto flex max-w-[960px] items-center justify-between px-6">
-          <Link href="/">
-            <TlatocanLogo variant="reverse-horizontal" size="sm" />
+      <SiteHeader
+        logo={
+          <Link href="/" className="flex items-center">
+            <TlatocanLogo variant="lockup" size="md" priority />
           </Link>
+        }
+        actions={
           <form action={signOutAction}>
             <button
               type="submit"
-              className="rounded-full border border-crema/20 px-4 py-1.5 text-xs font-medium text-crema hover:bg-crema/10 cursor-pointer"
+              className="rounded-full border border-crema/25 px-4 py-2 text-xs font-medium text-crema hover:bg-crema/10 cursor-pointer"
             >
               Cerrar sesión
             </button>
           </form>
-        </div>
-      </header>
+        }
+      />
 
       <main className="mx-auto flex max-w-[680px] flex-1 flex-col justify-center px-6 py-16">
         <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">

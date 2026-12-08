@@ -21,8 +21,19 @@ export const PLENARY_MOTIONS = [
   { key: "formal_debate", label: "Debate Formal (10–25 min)", requiresSecond: true },
   { key: "simple_debate", label: "Debate Simple (10–25 min)", requiresSecond: true },
   { key: "extraordinary_session", label: "Sesión Extraordinaria (hasta 2 preguntas)", requiresSecond: true },
-  { key: "postpone_session", label: "Posponer Sesión", requiresSecond: true },
-  { key: "close_session", label: "Cerrar Sesión", requiresSecond: true },
+  { key: "writing_committee", label: "Comité de Escritura (con Oficial de Conferencias)", requiresSecond: false },
+  { key: "present_working_paper", label: "Presentar Hoja de Trabajo", requiresSecond: true },
+  { key: "introduce_draft", label: "Introducir Posible Proyecto de Resolución", requiresSecond: true },
+  { key: "postpone_session", label: "Posponer Sesión (espacio no protocolario)", requiresSecond: true },
+  { key: "close_session", label: "Cerrar Sesión / Cierre de Debate", requiresSecond: true },
+] as const;
+
+export const PLENARY_RESOLUTION_STAGES = [
+  { key: "working_paper", label: "1. Hoja de Trabajo (Comité de Escritura)" },
+  { key: "amendment_review", label: "2. Revisión de enmiendas (discreción de Mesa)" },
+  { key: "possible_draft", label: "3. Posible Proyecto de Resolución" },
+  { key: "formal_vote", label: "4. Votación formal (3 rondas · sin observadores)" },
+  { key: "resolution", label: "5. Resolución Oficial del Comité" },
 ] as const;
 
 /**

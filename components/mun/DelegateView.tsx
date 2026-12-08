@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useTransition } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   DOC_CATEGORY_LABELS,
@@ -8,19 +8,24 @@ import {
   getBroadcastChannelName,
   type CommitteeDTO,
   type CommitteeLivePayload,
+  type MunDocCategory,
   type MunDocumentDTO,
 } from "@/lib/mun/demo";
 import type { DelegationRecord } from "@/lib/protocols/shared/types";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Button, Input, Select } from "@/components/ui/Primitives";
-import { uploadMunDocumentAction } from "@/app/(app)/mun/actions";
+import { registerMunDocumentAction } from "@/app/(app)/mun/actions";
 
 interface DelegateViewProps {
   configured: boolean;
   committee: CommitteeDTO;
   isOperator: boolean;
+  isClubAdmin?: boolean;
   myDelegation: DelegationRecord | null;
   initialLivePayload: CommitteeLivePayload | null;
 }
+
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -32,6 +37,7 @@ export function DelegateView({
   configured,
   committee,
   isOperator,
+  isClubAdmin = false,
   myDelegation,
   initialLivePayload,
 }: DelegateViewProps) {
@@ -43,11 +49,12 @@ export function DelegateView({
     note?: string;
   } | null>(null);
   const [loadingDocId, setLoadingDocId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<boolean>(false);
   const [uploadNotice, setUploadNotice] = useState<{
     type: "ok" | "error";
     text: string;
   } | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("BroadcastChannel" in window)) return;
@@ -92,11 +99,17 @@ export function DelegateView({
     }
   };
 
-  const handleUploadPdf = (formData: FormData) => {
+  const handleUploadPdf = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
     const file = formData.get("file");
     const title = String(formData.get("title") ?? "").trim();
-    const category = String(formData.get("category") ?? "position_paper") as MunDocumentDTO["category"];
+    const category = String(formData.get("category") ?? "position_paper") as MunDocCategory;
 
+    if (title.length < 2) {
+      setUploadNotice({ type: "error", text: "Escribe un título claro para el documento PDF." });
+      return;
+    }
     if (!(file instanceof File) || file.size === 0) {
       setUploadNotice({ type: "error", text: "Selecciona un archivo PDF." });
       return;
@@ -108,21 +121,37 @@ export function DelegateView({
       });
       return;
     }
+    if (file.size > MAX_PDF_BYTES) {
+      setUploadNotice({ type: "error", text: "El PDF supera el límite de 20 MB." });
+      return;
+    }
+
+    const isGeneralHandbook = category === "handbook" && isClubAdmin;
+
+    if (!isOperator && !myDelegation) {
+      setUploadNotice({
+        type: "error",
+        text: "Aún no tienes una delegación asignada en este comité. Solicita a la Mesa tu asignación antes de subir entregas.",
+      });
+      return;
+    }
 
     if (!configured) {
       const objectUrl = URL.createObjectURL(file);
       const localDoc: MunDocumentDTO = {
         id: `local-pdf-${Date.now()}`,
-        committee_id: committee.id,
+        committee_id: isGeneralHandbook ? null : committee.id,
+        scope: isGeneralHandbook ? "general" : "committee",
         category,
-        title: title || file.name,
+        title,
         file_name: file.name,
         size_bytes: file.size,
-        delegation_id: myDelegation?.id ?? null,
+        owner_delegation_id: myDelegation?.id ?? null,
         created_at: new Date().toISOString(),
         demo_url: objectUrl,
       };
       setDocuments((prev) => [localDoc, ...prev]);
+      formRef.current?.reset();
       setUploadNotice({
         type: "ok",
         text: `PDF "${localDoc.title}" cargado en vista local. Ya puedes abrirlo en el visor integrado.`,
@@ -130,13 +159,81 @@ export function DelegateView({
       return;
     }
 
-    startTransition(async () => {
-      const res = await uploadMunDocumentAction(formData);
-      setUploadNotice({
-        type: res.ok ? "ok" : "error",
-        text: res.ok ? res.message ?? "PDF cargado." : res.error ?? "No se pudo subir el PDF.",
+    setUploading(true);
+    setUploadNotice(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        setUploadNotice({ type: "error", text: "Cliente Supabase no disponible." });
+        return;
+      }
+
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const stamp = Date.now();
+      let storagePath = `committees/${committee.id}/${stamp}_${safeName}`;
+      if (isGeneralHandbook) {
+        storagePath = `general/${stamp}_${safeName}`;
+      } else if (!isOperator && myDelegation) {
+        storagePath = `committees/${committee.id}/delegations/${myDelegation.id}/${stamp}_${safeName}`;
+      }
+
+      // Subida directa navegador -> Supabase Storage (soporta hasta 20 MB sin límite de 4.5 MB de Vercel)
+      const { error: uploadError } = await supabase.storage
+        .from("mun-documents")
+        .upload(storagePath, file, {
+          contentType: "application/pdf",
+          upsert: false,
+        });
+
+      if (uploadError) {
+        setUploadNotice({
+          type: "error",
+          text: `Error al subir PDF a Storage: ${uploadError.message}`,
+        });
+        return;
+      }
+
+      const reg = await registerMunDocumentAction({
+        committeeId: isGeneralHandbook ? null : committee.id,
+        committeeSlug: committee.slug,
+        scope: isGeneralHandbook ? "general" : "committee",
+        category,
+        title,
+        storagePath,
+        sizeBytes: file.size,
+        delegationId: !isOperator ? myDelegation?.id ?? null : null,
+        isOperator,
       });
-    });
+
+      if (!reg.ok) {
+        setUploadNotice({
+          type: "error",
+          text: reg.error ?? "No se pudo registrar el documento.",
+        });
+        return;
+      }
+
+      setDocuments((prev) => [
+        {
+          id: reg.documentId ?? `doc-${stamp}`,
+          committee_id: isGeneralHandbook ? null : committee.id,
+          scope: isGeneralHandbook ? "general" : "committee",
+          category,
+          title,
+          file_name: `${stamp}_${safeName}`,
+          size_bytes: file.size,
+          owner_delegation_id: !isOperator ? myDelegation?.id ?? null : null,
+          created_at: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      formRef.current?.reset();
+      setUploadNotice({ type: "ok", text: reg.message ?? "Documento PDF cargado." });
+    } catch {
+      setUploadNotice({ type: "error", text: "Ocurrió un error al cargar el PDF." });
+    } finally {
+      setUploading(false);
+    }
   };
 
   const standingLabel = (d: DelegationRecord) => {
@@ -147,17 +244,16 @@ export function DelegateView({
     return "Activo · Sin sanciones";
   };
 
+  const canUpload = isOperator || Boolean(myDelegation);
+
   return (
     <div className="space-y-8">
-      {/* Encabezado marino con cápsula translúcida de delegación (fiel a Figma) */}
+      {/* Encabezado marino con cápsula translúcida de delegación */}
       <section className="overflow-hidden rounded-[26px] bg-marino p-6 text-crema shadow-[0_22px_50px_rgba(17,34,66,0.2)] sm:p-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
           <div className="space-y-3 lg:col-span-7">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                href="/mun"
-                className="text-xs font-medium text-crema/65 hover:text-crema"
-              >
+              <Link href="/mun" className="text-xs font-medium text-crema/65 hover:text-crema">
                 ← Comités
               </Link>
               <span className="text-crema/30">/</span>
@@ -175,7 +271,6 @@ export function DelegateView({
             </p>
           </div>
 
-          {/* Tarjeta translúcida de representación asignada */}
           <div className="glass-on-navy rounded-[20px] p-5 lg:col-span-5">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dorado">
               Tu representación en este comité
@@ -232,7 +327,6 @@ export function DelegateView({
 
       {/* Grid asimétrico 8 / 4 */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Columna principal: Documentación PDF + Carga de documentos + Tópicos */}
         <div className="space-y-8 lg:col-span-8">
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
@@ -261,7 +355,7 @@ export function DelegateView({
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-marino px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
-                          {DOC_CATEGORY_LABELS[doc.category]}
+                          {DOC_CATEGORY_LABELS[doc.category] ?? "Documento PDF"}
                         </span>
                         <span className="text-[11px] text-marino/55">
                           {doc.file_name} · {formatBytes(doc.size_bytes)}
@@ -285,14 +379,16 @@ export function DelegateView({
             </div>
           </section>
 
-          {/* Subida directa de Hoja de Postura o Proyecto de Resolución (PDF) */}
+          {/* Subida directa navegador -> Supabase Storage (hasta 20 MB) */}
           <section className="rounded-[22px] border border-marino/12 bg-crema-elevada p-6 space-y-4">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
                 Entrega directa en PDF · Máximo 20 MB
               </p>
               <h2 className="mt-1 text-lg font-medium text-marino">
-                Subir hoja de postura o proyecto de resolución
+                {isOperator
+                  ? "Publicar documento oficial o entrega en PDF"
+                  : "Subir hoja de postura o proyecto de resolución"}
               </h2>
             </div>
 
@@ -309,29 +405,36 @@ export function DelegateView({
             ) : null}
 
             <form
-              action={handleUploadPdf}
+              ref={formRef}
+              onSubmit={handleUploadPdf}
               className="grid grid-cols-1 gap-3 sm:grid-cols-12"
             >
-              <input type="hidden" name="committeeId" value={committee.id} />
-              <input type="hidden" name="committeeSlug" value={committee.slug} />
-              <input type="hidden" name="delegationId" value={myDelegation?.id ?? ""} />
-
               <Input
                 name="title"
                 placeholder="Ej. Hoja de Postura — Estados Unidos Mexicanos"
                 required
+                disabled={!canUpload || uploading}
                 className="sm:col-span-6"
               />
-              <Select name="category" defaultValue="position_paper" className="sm:col-span-6">
+              <Select
+                name="category"
+                defaultValue="position_paper"
+                disabled={!canUpload || uploading}
+                className="sm:col-span-6"
+              >
                 <option value="position_paper">Hoja de Postura</option>
-                <option value="working_paper">Hoja de Trabajo</option>
                 <option value="draft_resolution">Anteproyecto / Proyecto de Resolución</option>
                 {isOperator ? (
                   <>
                     <option value="committee_guide">Guía del Comité (Mesa)</option>
                     <option value="protocol">Protocolo Oficial (Mesa)</option>
+                    <option value="working_paper">Hoja de Trabajo (Mesa)</option>
                     <option value="resolution">Resolución Oficial Aprobada (Mesa)</option>
+                    <option value="other">Otro documento PDF (Mesa)</option>
                   </>
+                ) : null}
+                {isClubAdmin ? (
+                  <option value="handbook">Handbook General del Modelo (todos los comités)</option>
                 ) : null}
               </Select>
 
@@ -341,40 +444,64 @@ export function DelegateView({
                   type="file"
                   accept="application/pdf,.pdf"
                   required
+                  disabled={!canUpload || uploading}
                   className="block w-full rounded-[12px] border border-marino/15 bg-crema px-3.5 py-2.5 text-xs text-marino file:mr-3 file:rounded-[8px] file:border-0 file:bg-marino file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-crema"
                 />
               </div>
               <div className="sm:col-span-4">
-                <Button type="submit" disabled={isPending} className="w-full h-full">
-                  Cargar archivo PDF
+                <Button type="submit" disabled={!canUpload || uploading} className="h-full w-full">
+                  {uploading ? "Subiendo PDF..." : "Cargar archivo PDF"}
                 </Button>
               </div>
             </form>
           </section>
 
-          {/* Agenda y tópicos del comité */}
+          {/* Agenda y tópicos del comité (hasta 3) */}
           <section className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
-              Agenda del comité
-            </p>
-            <div className="space-y-3">
-              {committee.topics.map((topic) => (
-                <div
-                  key={topic.id}
-                  className="rounded-[18px] border border-marino/12 bg-crema-elevada p-5"
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
+                Agenda del comité ({committee.topics.length} / 3 tópicos)
+              </p>
+              {isOperator ? (
+                <Link
+                  href={`/mun/${committee.slug}/mesa`}
+                  className="text-xs font-medium text-marino underline hover:text-marino/70"
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-marino/60">
-                    Tópico {topic.position}
-                  </p>
-                  <h3 className="mt-1 text-base font-medium text-marino">{topic.title}</h3>
-                  {topic.background_summary ? (
-                    <p className="mt-1.5 text-sm font-normal leading-relaxed text-marino/75">
-                      {topic.background_summary}
-                    </p>
-                  ) : null}
-                </div>
-              ))}
+                  Gestionar tópicos en Consola Mesa →
+                </Link>
+              ) : null}
             </div>
+            {committee.topics.length === 0 ? (
+              <p className="rounded-[18px] border border-marino/12 bg-crema-elevada p-5 text-sm text-marino/65">
+                La Mesa aún no ha publicado los tópicos de este comité.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {committee.topics.map((topic) => (
+                  <div
+                    key={topic.id}
+                    className="rounded-[18px] border border-marino/12 bg-crema-elevada p-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-marino/60">
+                        Tópico {topic.position}
+                      </p>
+                      {topic.historical_cutoff ? (
+                        <span className="rounded-full bg-marino px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-dorado">
+                          Fecha de corte histórica: {topic.historical_cutoff}
+                        </span>
+                      ) : null}
+                    </div>
+                    <h3 className="mt-1 text-base font-medium text-marino">{topic.title}</h3>
+                    {topic.description ? (
+                      <p className="mt-1.5 text-sm font-normal leading-relaxed text-marino/75">
+                        {topic.description}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
 
