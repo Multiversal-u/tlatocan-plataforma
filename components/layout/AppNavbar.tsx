@@ -5,20 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TlatocanLogo } from "../brand/TlatocanLogo";
 import { SiteHeader } from "./SiteHeader";
-import type { UserProfile } from "@/lib/auth/types";
+import { getProfileBadgeLabel, type UserProfile } from "@/lib/auth/types";
 import { signOutAction } from "@/app/(auth)/actions";
 
 interface AppNavbarProps {
   profile: UserProfile | null;
 }
-
-const LEVEL_LABELS: Record<string, string> = {
-  external: "Externo MUN",
-  member: "Miembro",
-  club_admin: "Mesa Directiva",
-  pending: "Pendiente",
-  rejected: "Rechazada",
-};
 
 export function AppNavbar({ profile }: AppNavbarProps) {
   const pathname = usePathname();
@@ -33,13 +25,13 @@ export function AppNavbar({ profile }: AppNavbarProps) {
         { href: "/dia-a-dia", label: "Día a día" },
         { href: "/simulaciones", label: "Simulaciones cortas" },
         { href: "/mun", label: "Modo MUN" },
-        ...(isAdmin ? [{ href: "/admin/solicitudes", label: "Administración" }] : []),
+        ...(isAdmin ? [{ href: "/admin/miembros", label: "Mesa Directiva" }] : []),
       ];
 
   const isActive = (href: string) =>
     pathname === href ||
     pathname.startsWith(`${href}/`) ||
-    (href === "/admin/solicitudes" && pathname.startsWith("/admin"));
+    (href.startsWith("/admin") && pathname.startsWith("/admin"));
 
   return (
     <SiteHeader
@@ -69,10 +61,13 @@ export function AppNavbar({ profile }: AppNavbarProps) {
       actions={
         profile ? (
           <>
-            <span className="hidden rounded-full border border-crema/15 bg-crema/5 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.1em] text-dorado sm:inline-block">
-              {LEVEL_LABELS[level] ?? level}
+            <span
+              title={getProfileBadgeLabel(profile)}
+              className="hidden max-w-[180px] truncate rounded-full border border-crema/15 bg-crema/5 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-dorado sm:inline-block"
+            >
+              {getProfileBadgeLabel(profile)}
             </span>
-            <span className="hidden max-w-[160px] truncate text-sm font-normal text-crema/90 lg:inline-block">
+            <span className="hidden max-w-[150px] truncate text-sm font-normal text-crema/90 lg:inline-block">
               {profile.full_name}
             </span>
             <form action={signOutAction}>

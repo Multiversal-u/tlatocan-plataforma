@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   DiaADiaClient,
   type LearningSessionDTO,
+  type MyAttendanceDTO,
   type RubricDTO,
 } from "@/components/dia-a-dia/DiaADiaClient";
 import { SupabaseNotice } from "@/components/ui/Primitives";
@@ -150,16 +151,33 @@ export default async function DiaADiaPage() {
   let currentUserId = "demo-user";
   let sessions: LearningSessionDTO[] = DEMO_SESSIONS;
   let rubrics: RubricDTO[] = DEMO_RUBRICS;
+  let myAttendance: MyAttendanceDTO | null = {
+    total_sessions: 4,
+    present_count: 3,
+    late_count: 1,
+    excused_count: 0,
+    absent_count: 0,
+    attendance_pct: 100,
+  };
 
   if (configured) {
     const profile = await requireInternalProfile();
     isAdmin = profile.account_level === "club_admin";
     currentUserId = profile.id;
+    myAttendance = null;
 
     const supabase = await createSupabaseServerClient();
     if (supabase) {
-      const [sessionsRes, materialsRes, activitiesRes, rubricsRes, criteriaRes, levelsRes, submissionsRes] =
-        await Promise.all([
+      const [
+        sessionsRes,
+        materialsRes,
+        activitiesRes,
+        rubricsRes,
+        criteriaRes,
+        levelsRes,
+        submissionsRes,
+        myAttRes,
+      ] = await Promise.all([
           supabase
             .from("learning_sessions")
             .select("id, title, session_date, description, published")
@@ -188,7 +206,34 @@ export default async function DiaADiaPage() {
             .select(
               "id, activity_id, student_id, url, link_kind, comment, submitted_at, feedback, score, feedback_released, profiles!submissions_student_id_fkey(full_name)"
             ),
+          supabase
+            .from("attendance_stats")
+            .select(
+              "total_sessions, present_count, late_count, excused_count, absent_count, attendance_pct"
+            )
+            .eq("member_id", profile.id)
+            .maybeSingle(),
         ]);
+
+      if (myAttRes.data) {
+        myAttendance = {
+          total_sessions: Number(myAttRes.data.total_sessions ?? 0),
+          present_count: Number(myAttRes.data.present_count ?? 0),
+          late_count: Number(myAttRes.data.late_count ?? 0),
+          excused_count: Number(myAttRes.data.excused_count ?? 0),
+          absent_count: Number(myAttRes.data.absent_count ?? 0),
+          attendance_pct: Number(myAttRes.data.attendance_pct ?? 0),
+        };
+      } else {
+        myAttendance = {
+          total_sessions: 0,
+          present_count: 0,
+          late_count: 0,
+          excused_count: 0,
+          absent_count: 0,
+          attendance_pct: 0,
+        };
+      }
 
       const levelsByCriterion = new Map<string, RubricDTO["criteria"][number]["levels"]>();
       for (const l of levelsRes.data ?? []) {
@@ -307,6 +352,7 @@ export default async function DiaADiaPage() {
         currentUserId={currentUserId}
         initialSessions={sessions}
         initialRubrics={rubrics}
+        myAttendance={myAttendance}
       />
     </div>
   );

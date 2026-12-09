@@ -88,12 +88,22 @@ export interface LearningSessionDTO {
   activities: ActivityDTO[];
 }
 
+export interface MyAttendanceDTO {
+  total_sessions: number;
+  present_count: number;
+  late_count: number;
+  excused_count: number;
+  absent_count: number;
+  attendance_pct: number;
+}
+
 interface DiaADiaClientProps {
   configured: boolean;
   isAdmin: boolean;
   currentUserId: string;
   initialSessions: LearningSessionDTO[];
   initialRubrics: RubricDTO[];
+  myAttendance?: MyAttendanceDTO | null;
 }
 
 const LINK_LABELS: Record<string, string> = {
@@ -110,6 +120,7 @@ export function DiaADiaClient({
   currentUserId,
   initialSessions,
   initialRubrics,
+  myAttendance,
 }: DiaADiaClientProps) {
   const [sessions, setSessions] = useState<LearningSessionDTO[]>(initialSessions);
   const [rubrics, setRubrics] = useState<RubricDTO[]>(initialRubrics);
@@ -716,6 +727,44 @@ export function DiaADiaClient({
           ) : null}
         </div>
       </div>
+
+      {!isAdmin && myAttendance ? (
+        <section className="flex flex-col justify-between gap-4 rounded-[18px] border border-marino/12 bg-crema-elevada px-5 py-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
+              Tu constancia de asistencia · Art. 4 y Art. 5
+            </p>
+            <p className="mt-1 text-xs font-normal leading-relaxed text-marino/75">
+              El pase de lista es estrictamente estadístico y criterio de priorización para
+              moderación y eventos externos. No existen sanciones ni bajas automáticas por faltas.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            <div className="rounded-[12px] bg-marino px-4 py-2 text-center text-crema">
+              <span className="block text-[10px] uppercase tracking-[0.1em] text-dorado">
+                Asistencia
+              </span>
+              <span className="tabular-nums text-xl font-light text-crema">
+                {myAttendance.total_sessions > 0 ? `${myAttendance.attendance_pct}%` : "—"}
+              </span>
+            </div>
+            <div className="flex gap-3 text-xs text-marino/75 tabular-nums">
+              <span>
+                <strong className="text-marino">{myAttendance.present_count}</strong> asist.
+              </span>
+              <span>
+                <strong className="text-marino">{myAttendance.late_count}</strong> ret.
+              </span>
+              <span>
+                <strong className="text-marino">{myAttendance.excused_count}</strong> just.
+              </span>
+              <span>
+                <strong className="text-marino">{myAttendance.absent_count}</strong> faltas
+              </span>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {statusMessage ? (
         <div

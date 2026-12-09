@@ -11,6 +11,8 @@ export type VaultCategory =
   | "convenio"
   | "finanzas"
   | "constancia"
+  | "formato_manual"
+  | "memoria_grafica"
   | "otro";
 
 export interface VaultDocDTO {
@@ -36,6 +38,8 @@ const VALID_CATEGORIES = new Set<VaultCategory>([
   "convenio",
   "finanzas",
   "constancia",
+  "formato_manual",
+  "memoria_grafica",
   "otro",
 ]);
 

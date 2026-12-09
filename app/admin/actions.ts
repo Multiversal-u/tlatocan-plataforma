@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { requireClubAdminProfile } from "@/lib/auth/guards";
+import {
+  requireClubAdminProfile,
+  requireClubPresidentProfile,
+} from "@/lib/auth/guards";
+import type { AccountLevel } from "@/lib/auth/types";
 import {
   createCommitteeSchema,
   createExternalUserSchema,
@@ -134,9 +138,22 @@ export async function resetUserPasswordAction(
   _prev: AdminActionResult,
   formData: FormData
 ): Promise<AdminActionResult> {
-  await requireClubAdminProfile();
+  const caller = await requireClubAdminProfile();
   const userId = String(formData.get("userId") ?? "");
   const tempPassword = String(formData.get("tempPassword") ?? "");
+
+  return resetPasswordDirectAction({ userId, tempPassword, callerId: caller.id, callerIsPresident: caller.is_president });
+}
+
+export async function resetPasswordDirectAction(input: {
+  userId: string;
+  tempPassword: string;
+  callerId?: string;
+  callerIsPresident?: boolean;
+}): Promise<AdminActionResult> {
+  const caller = await requireClubAdminProfile();
+  const userId = input.userId.trim();
+  const tempPassword = input.tempPassword.trim();
 
   if (!userId || tempPassword.length < 8) {
     return { error: "La contraseña temporal debe tener al menos 8 caracteres." };
@@ -144,6 +161,19 @@ export async function resetUserPasswordAction(
 
   try {
     const admin = createSupabaseAdminClient();
+    const { data: targetProfile } = await admin
+      .from("profiles")
+      .select("is_president")
+      .eq("id", userId)
+      .maybeSingle();
+
+    // Ningún integrante puede restablecer la contraseña de la cuenta de Presidencia salvo la propia Presidencia
+    if (targetProfile?.is_president && !caller.is_president) {
+      return {
+        error: "Solo la Presidencia puede restablecer el acceso maestro de una cuenta de Presidencia.",
+      };
+    }
+
     const { error } = await admin.auth.admin.updateUserById(userId, {
       password: tempPassword,
     });
@@ -155,12 +185,60 @@ export async function resetUserPasswordAction(
       .eq("id", userId);
 
     revalidatePath("/admin/externos");
-    return { success: "Contraseña temporal restablecida correctamente." };
+    revalidatePath("/admin/miembros");
+    return {
+      success:
+        "Contraseña temporal restablecida. Entrega la nueva clave al usuario; el sistema le pedirá cambiarla al iniciar sesión.",
+    };
   } catch (err) {
     return {
       error: err instanceof Error ? err.message : "No se pudo restablecer la contraseña.",
     };
   }
+}
+
+export async function setMemberGovernanceAction(input: {
+  userId: string;
+  accountLevel: AccountLevel;
+  isPresident: boolean;
+  boardTitle: string;
+  isActive: boolean;
+}): Promise<AdminActionResult> {
+  await requireClubPresidentProfile();
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { error: "Supabase no está configurado." };
+
+  const userId = input.userId.trim();
+  if (!userId) return { error: "Usuario inválido." };
+
+  const cleanTitle =
+    input.accountLevel === "club_admin"
+      ? input.boardTitle.trim() || (input.isPresident ? "Presidencia" : "Mesa Directiva")
+      : null;
+
+  const { error } = await supabase.rpc("set_member_governance", {
+    p_target_user_id: userId,
+    p_account_level: input.accountLevel,
+    p_is_president: input.accountLevel === "club_admin" ? input.isPresident : false,
+    p_board_title: cleanTitle,
+    p_is_active: input.isActive,
+  });
+
+  if (error) {
+    if (error.message.includes("set_member_governance")) {
+      return {
+        error:
+          "Ejecuta primero 0008_governance_and_proposal.sql en Supabase → SQL Editor para habilitar la gestión de Mesa Directiva desde la plataforma.",
+      };
+    }
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin/miembros");
+  revalidatePath("/admin/externos");
+  revalidatePath("/admin/solicitudes");
+  revalidatePath("/dia-a-dia/pase-de-lista");
+  return { success: "Cambios de rol y estado guardados correctamente." };
 }
 
 export async function createCommitteeAction(

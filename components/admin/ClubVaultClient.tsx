@@ -18,6 +18,8 @@ const CATEGORY_LABELS: Record<VaultCategory, string> = {
   convenio: "Convenio / Aval FCA",
   finanzas: "Finanzas / Presupuesto",
   constancia: "Constancia / Reconocimiento",
+  formato_manual: "Manual / Formato oficial",
+  memoria_grafica: "Memoria gráfica / Identidad",
   otro: "Otro archivo",
 };
 

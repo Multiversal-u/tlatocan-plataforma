@@ -17,6 +17,7 @@ export default function LandingPage() {
             {[
               ["#club", "El club"],
               ["#protocolos", "Protocolos"],
+              ["#programa", "Programa"],
               ["#entrar", "Cómo entrar"],
             ].map(([href, label]) => (
               <a
@@ -67,11 +68,27 @@ export default function LandingPage() {
 
             <div className="mt-4 h-[3px] w-40 bg-dorado" aria-hidden="true" />
 
-            <p className="mt-7 max-w-[540px] text-lg font-light leading-[1.6] text-marino/85">
-              Club de Debate de la Facultad de Contaduría y Administración de la UNAM.
-              Practicamos protocolo ONU y parlamentario con estudiantes de Administración,
-              Contaduría, Informática y Negocios Internacionales.
+            <p className="mt-7 max-w-[560px] text-lg font-light leading-[1.6] text-marino/85">
+              Espacio estudiantil académico, formativo, multidisciplinario y apartidista en la
+              Facultad de Contaduría y Administración de la UNAM. 100% gratuito y abierto a las
+              cuatro licenciaturas sin requisito de experiencia previa.
             </p>
+
+            <div className="mt-5 flex flex-wrap gap-2 text-xs text-marino/75">
+              {[
+                "Administración",
+                "Contaduría",
+                "Informática",
+                "Negocios Internacionales",
+              ].map((career) => (
+                <span
+                  key={career}
+                  className="rounded-full border border-marino/15 bg-crema-elevada px-3 py-1 font-medium text-marino/85"
+                >
+                  {career}
+                </span>
+              ))}
+            </div>
 
             <div className="mt-9 flex flex-wrap items-center gap-4">
               <Link
@@ -224,20 +241,110 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECCIÓN 02: CÓMO ENTRAR (Escalera ascendente) */}
-        <section id="entrar" className="mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-28">
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end">
+        {/* SECCIÓN 02: PROGRAMA FORMATIVO Y NEUTRALIDAD */}
+        <section id="programa" className="mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-24">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
                 02
               </span>
               <h2 className="mt-4 text-3xl font-extralight uppercase tracking-[0.08em] text-marino">
+                Ruta formativa
+              </h2>
+              <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
+                Nivelamos desde el primer día a estudiantes sin experiencia previa con quienes ya
+                han debatido, mediante mentoría horizontal, células multidisciplinarias y evaluación
+                formativa con rúbricas hacia la organización de <strong>TLATOCAMUN</strong>.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8">
+              {[
+                {
+                  num: "I",
+                  title: "Arquitectura institucional",
+                  desc: "Historia, estructura y facultades del Sistema de Naciones Unidas y del Congreso de la Unión.",
+                },
+                {
+                  num: "II",
+                  title: "Argumentación AREI y Soft Skills",
+                  desc: "Investigación en fuentes oficiales, lógica argumentativa, refutación, oratoria ejecutiva y negociación.",
+                },
+                {
+                  num: "III",
+                  title: "Protocolo MUN y resoluciones",
+                  desc: "Reglas de procedimiento, hojas de posición oficial, proyectos de resolución y micro-simulación.",
+                },
+                {
+                  num: "IV",
+                  title: "Protocolo Parlamentario Mexicano",
+                  desc: "Estructura parlamentaria nacional, redacción de propuestas e iniciativas y sesión plenaria de evaluación.",
+                },
+              ].map((block) => (
+                <div
+                  key={block.num}
+                  className="rounded-[20px] border border-marino/12 bg-crema-elevada p-6"
+                >
+                  <span className="inline-block rounded-full bg-marino px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.1em] text-dorado">
+                    Bloque {block.num}
+                  </span>
+                  <h3 className="mt-3 text-lg font-medium text-marino">{block.title}</h3>
+                  <p className="mt-2 text-sm font-light leading-relaxed text-marino/80">
+                    {block.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Declaratoria de Neutralidad, Gratuidad y Ética */}
+          <div className="mt-12 grid grid-cols-1 gap-4 rounded-[24px] bg-marino p-7 text-crema sm:p-9 lg:grid-cols-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
+                Gratuidad e ingreso continuo
+              </p>
+              <p className="mt-2 text-sm font-light leading-relaxed text-crema/80">
+                La pertenencia y las sesiones formativas son 100% gratuitas, con registro abierto
+                todo el semestre y sin sanciones ni bajas automáticas por inasistencias.
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
+                Apartidismo y libre examen
+              </p>
+              <p className="mt-2 text-sm font-light leading-relaxed text-crema/80">
+                En apego a la Legislación Universitaria, toda simulación es un ejercicio pedagógico:
+                las posturas defendidas en tribuna no representan opiniones personales ni del club.
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
+                Ética y respeto en tribuna
+              </p>
+              <p className="mt-2 text-sm font-light leading-relaxed text-crema/80">
+                Debate con rigor argumentativo y fuentes verificables, bajo el Código de Ética de la
+                UNAM, convivencia pacífica y cero tolerancia a discriminación o ataques personales.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* SECCIÓN 03: CÓMO ENTRAR (Escalera ascendente) */}
+        <section id="entrar" className="border-t border-marino/10 bg-crema-elevada/50">
+          <div className="mx-auto max-w-[1320px] px-6 py-20 sm:px-10 lg:py-28">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-4">
+              <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
+                03
+              </span>
+              <h2 className="mt-4 text-3xl font-extralight uppercase tracking-[0.08em] text-marino">
                 Cómo entrar
               </h2>
               <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
-                Cualquier estudiante de la FCA UNAM puede solicitar su ingreso. La Mesa
-                Directiva revisa cada solicitud antes de activar la cuenta. Si participas
-                como externo en un modelo MUN, tu acceso lo genera directamente la Mesa.
+                El registro permanece abierto durante todo el semestre para estudiantes vigentes de
+                la FCA UNAM, sin requisito de experiencia previa. La Mesa Directiva valida cada
+                solicitud. Si participas como externo en un modelo MUN, tu cuenta la genera
+                directamente la Mesa.
               </p>
               <div className="mt-8">
                 <Link
@@ -288,6 +395,7 @@ export default function LandingPage() {
               </div>
             </div>
           </div>
+          </div>
         </section>
       </main>
 
@@ -296,8 +404,8 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-[1320px] flex-col items-start justify-between gap-6 px-6 sm:flex-row sm:items-center sm:px-10">
           <TlatocanLogo variant="lockup" size="lg" />
           <p className="max-w-md text-xs font-light leading-[1.7] text-crema/70 sm:text-right">
-            Facultad de Contaduría y Administración, Universidad Nacional Autónoma de México.
-            Agrupación estudiantil académica y apartidista.
+            Club de Debate Tlatocan · Facultad de Contaduría y Administración, UNAM.
+            Espacio estudiantil académico, formativo, multidisciplinario y apartidista.
           </p>
         </div>
       </footer>

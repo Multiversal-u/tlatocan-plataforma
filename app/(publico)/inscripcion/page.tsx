@@ -47,9 +47,26 @@ export default function InscripcionPage() {
           </h1>
           <div className="mt-4 h-[2px] w-20 bg-dorado" />
           <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
-            Este formulario es exclusivamente para estudiantes de la Facultad de Contaduría
-            y Administración que desean integrarse al Club de Debate Tlatocan.
+            Registro abierto todo el semestre exclusivamente para estudiantes vigentes de la
+            Facultad de Contaduría y Administración (Administración, Contaduría, Informática y
+            Negocios Internacionales).
           </p>
+          <ul className="mt-5 space-y-2.5 rounded-[16px] border border-marino/12 bg-crema-elevada p-4 text-xs leading-relaxed text-marino/80">
+            <li>
+              <strong className="text-marino">100% gratuito:</strong> la inscripción y las sesiones
+              ordinarias no tienen ningún costo.
+            </li>
+            <li>
+              <strong className="text-marino">Sin experiencia previa:</strong> no hay sanciones ni
+              bajas automáticas por inasistencia; el pase de lista es estadístico y criterio de
+              priorización.
+            </li>
+            <li>
+              <strong className="text-marino">Apartidismo y confidencialidad:</strong> tus datos son
+              de uso estrictamente confidencial de la Mesa Directiva y las actividades se rigen por
+              respeto y neutralidad política.
+            </li>
+          </ul>
           <div className="mt-6 rounded-[16px] bg-marino p-5 text-crema">
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-dorado">
               ¿Participas como externo en un MUN?

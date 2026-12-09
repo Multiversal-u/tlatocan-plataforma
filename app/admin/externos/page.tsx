@@ -1,16 +1,23 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCurrentProfile, requireClubAdminProfile } from "@/lib/auth/guards";
+import { isClubPresident } from "@/lib/auth/types";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { SupabaseNotice } from "@/components/ui/Primitives";
 import { CreateExternalForm } from "@/components/admin/CreateExternalForm";
+import { ExternalAccountActions } from "@/components/admin/ExternalAccountActions";
 
 export default async function AdminExternosPage() {
   const configured = isSupabaseConfigured();
+  const profile = configured ? await requireClubAdminProfile() : await getCurrentProfile();
+  const isPresident = configured ? isClubPresident(profile) : true;
+
   let committees: { id: string; name: string; acronym: string }[] = [];
   let externals: {
     id: string;
     full_name: string;
     email: string;
     institution: string;
+    is_active: boolean;
     must_change_password: boolean;
   }[] = [];
 
@@ -21,7 +28,7 @@ export default async function AdminExternosPage() {
         supabase.from("committees").select("id, name, acronym").order("name"),
         supabase
           .from("profiles")
-          .select("id, full_name, email, institution, must_change_password")
+          .select("id, full_name, email, institution, is_active, must_change_password")
           .eq("account_level", "external")
           .order("created_at", { ascending: false }),
       ]);
@@ -60,18 +67,34 @@ export default async function AdminExternosPage() {
                   <th className="px-4 py-3">Institución</th>
                   <th className="px-4 py-3">Correo</th>
                   <th className="px-4 py-3">Estado</th>
+                  <th className="px-4 py-3 text-right">Gestión</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-marino/10">
                 {externals.map((ext) => (
-                  <tr key={ext.id}>
+                  <tr key={ext.id} className={!ext.is_active ? "opacity-60" : ""}>
                     <td className="px-4 py-3 font-medium">{ext.full_name}</td>
                     <td className="px-4 py-3">{ext.institution}</td>
-                    <td className="px-4 py-3 text-marino/75">{ext.email}</td>
+                    <td className="px-4 py-3 text-xs text-marino/75">{ext.email}</td>
                     <td className="px-4 py-3">
-                      <span className="rounded-full bg-marino px-2.5 py-0.5 text-[11px] font-medium text-dorado">
-                        {ext.must_change_password ? "Clave temporal" : "Activo"}
-                      </span>
+                      {!ext.is_active ? (
+                        <span className="rounded-full border border-ladrillo/40 px-2.5 py-0.5 text-[11px] font-medium text-ladrillo">
+                          Desactivada
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-marino px-2.5 py-0.5 text-[11px] font-medium text-dorado">
+                          {ext.must_change_password ? "Clave temporal" : "Activo"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <ExternalAccountActions
+                        userId={ext.id}
+                        fullName={ext.full_name}
+                        isActive={ext.is_active}
+                        isPresident={isPresident}
+                        configured={configured}
+                      />
                     </td>
                   </tr>
                 ))}
