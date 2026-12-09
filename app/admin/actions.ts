@@ -397,7 +397,7 @@ export async function createMaterialLinkAction(
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { error: "Supabase no configurado." };
 
-  const sessionId = String(formData.get("sessionId") ?? "");
+  const sessionId = String(formData.get("sessionId") ?? "").trim() || null;
   const title = String(formData.get("title") ?? "").trim();
   const url = String(formData.get("url") ?? "").trim();
 

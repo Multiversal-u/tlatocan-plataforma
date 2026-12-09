@@ -4,7 +4,9 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   DiaADiaClient,
+  type ActivityDTO,
   type LearningSessionDTO,
+  type MaterialDTO,
   type MyAttendanceDTO,
   type RubricDTO,
 } from "@/components/dia-a-dia/DiaADiaClient";
@@ -150,6 +152,8 @@ export default async function DiaADiaPage() {
   let isAdmin = true;
   let currentUserId = "demo-user";
   let sessions: LearningSessionDTO[] = DEMO_SESSIONS;
+  let standaloneMaterials: MaterialDTO[] = [];
+  let standaloneActivities: ActivityDTO[] = [];
   let rubrics: RubricDTO[] = DEMO_RUBRICS;
   let myAttendance: MyAttendanceDTO | null = {
     total_sessions: 4,
@@ -289,18 +293,31 @@ export default async function DiaADiaPage() {
       }
 
       const matsBySession = new Map<string, LearningSessionDTO["materials"]>();
+      standaloneMaterials = [];
       for (const m of materialsRes.data ?? []) {
-        const list = matsBySession.get(m.session_id) ?? [];
-        list.push({ ...m, published: m.published ?? true });
-        matsBySession.set(m.session_id, list);
+        const dto: MaterialDTO = {
+          id: m.id,
+          session_id: m.session_id ?? null,
+          title: m.title,
+          url: m.url,
+          kind: m.kind,
+          published: m.published ?? true,
+        };
+        if (m.session_id) {
+          const list = matsBySession.get(m.session_id) ?? [];
+          list.push(dto);
+          matsBySession.set(m.session_id, list);
+        } else {
+          standaloneMaterials.push(dto);
+        }
       }
 
       const actsBySession = new Map<string, LearningSessionDTO["activities"]>();
+      standaloneActivities = [];
       for (const a of activitiesRes.data ?? []) {
-        const list = actsBySession.get(a.session_id) ?? [];
-        list.push({
+        const dto: ActivityDTO = {
           id: a.id,
-          session_id: a.session_id,
+          session_id: a.session_id ?? null,
           title: a.title,
           instructions: a.instructions,
           due_at: a.due_at,
@@ -309,8 +326,14 @@ export default async function DiaADiaPage() {
           max_points: Number(a.max_points),
           published: a.published ?? true,
           submissions: subsByActivity.get(a.id) ?? [],
-        });
-        actsBySession.set(a.session_id, list);
+        };
+        if (a.session_id) {
+          const list = actsBySession.get(a.session_id) ?? [];
+          list.push(dto);
+          actsBySession.set(a.session_id, list);
+        } else {
+          standaloneActivities.push(dto);
+        }
       }
 
       sessions = (sessionsRes.data ?? []).map((s) => ({
@@ -351,6 +374,8 @@ export default async function DiaADiaPage() {
         isAdmin={isAdmin}
         currentUserId={currentUserId}
         initialSessions={sessions}
+        initialStandaloneMaterials={standaloneMaterials}
+        initialStandaloneActivities={standaloneActivities}
         initialRubrics={rubrics}
         myAttendance={myAttendance}
       />

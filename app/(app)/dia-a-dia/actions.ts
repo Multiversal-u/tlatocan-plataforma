@@ -48,12 +48,13 @@ export async function addMaterialAction(
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { ok: false, error: "Supabase no está configurado." };
 
-  const sessionId = String(formData.get("sessionId") ?? "").trim();
+  const sessionIdRaw = String(formData.get("sessionId") ?? "").trim();
+  const sessionId = sessionIdRaw || null;
   const title = String(formData.get("title") ?? "").trim();
   const url = String(formData.get("url") ?? "").trim();
 
-  if (!sessionId || title.length < 2) {
-    return { ok: false, error: "Selecciona una sesión y escribe el título del material." };
+  if (title.length < 2) {
+    return { ok: false, error: "Escribe el título del material." };
   }
   if (!isValidHttpsUrl(url)) {
     return {
@@ -70,7 +71,16 @@ export async function addMaterialAction(
     kind: classified.kind,
   });
 
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    if (!sessionId && error.message.toLowerCase().includes("null value")) {
+      return {
+        ok: false,
+        error:
+          "Ejecuta 0009_standalone_dia_a_dia.sql en Supabase → SQL Editor para subir materiales sin seleccionar sesión.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
   revalidatePath("/dia-a-dia");
   return { ok: true, message: `Material agregado (${classified.label}).` };
 }
@@ -150,7 +160,8 @@ export async function createActivityAction(
   const supabase = await createSupabaseServerClient();
   if (!supabase) return { ok: false, error: "Supabase no está configurado." };
 
-  const sessionId = String(formData.get("sessionId") ?? "").trim();
+  const sessionIdRaw = String(formData.get("sessionId") ?? "").trim();
+  const sessionId = sessionIdRaw || null;
   const title = String(formData.get("title") ?? "").trim();
   const instructions = String(formData.get("instructions") ?? "").trim();
   const externalUrlRaw = String(formData.get("externalUrl") ?? "").trim();
@@ -158,8 +169,8 @@ export async function createActivityAction(
   const dueAtRaw = String(formData.get("dueAt") ?? "").trim();
   const maxPoints = Number(formData.get("maxPoints") ?? 100);
 
-  if (!sessionId || title.length < 2) {
-    return { ok: false, error: "Selecciona una sesión y escribe el título de la actividad." };
+  if (title.length < 2) {
+    return { ok: false, error: "Escribe el título de la actividad o tarea." };
   }
   if (externalUrlRaw && !isValidHttpsUrl(externalUrlRaw)) {
     return { ok: false, error: "El enlace de apoyo debe comenzar con https://." };
@@ -186,9 +197,18 @@ export async function createActivityAction(
     created_by: admin.id,
   });
 
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    if (!sessionId && error.message.toLowerCase().includes("null value")) {
+      return {
+        ok: false,
+        error:
+          "Ejecuta 0009_standalone_dia_a_dia.sql en Supabase → SQL Editor para crear tareas sin seleccionar sesión.",
+      };
+    }
+    return { ok: false, error: error.message };
+  }
   revalidatePath("/dia-a-dia");
-  return { ok: true, message: "Actividad asignada a la sesión." };
+  return { ok: true, message: "Actividad publicada en Día a día." };
 }
 
 export async function submitActivityLinkAction(

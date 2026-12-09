@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState, useTransition } from "react";
+import React, { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { classifyExternalLink } from "@/lib/links";
 import { Button, Input, Select, Textarea } from "@/components/ui/Primitives";
 import {
@@ -44,7 +45,7 @@ export interface RubricDTO {
 
 export interface MaterialDTO {
   id: string;
-  session_id: string;
+  session_id: string | null;
   title: string;
   url: string;
   kind: string;
@@ -67,7 +68,7 @@ export interface SubmissionDTO {
 
 export interface ActivityDTO {
   id: string;
-  session_id: string;
+  session_id: string | null;
   title: string;
   instructions: string;
   due_at: string | null;
@@ -102,9 +103,14 @@ interface DiaADiaClientProps {
   isAdmin: boolean;
   currentUserId: string;
   initialSessions: LearningSessionDTO[];
+  initialStandaloneMaterials?: MaterialDTO[];
+  initialStandaloneActivities?: ActivityDTO[];
   initialRubrics: RubricDTO[];
   myAttendance?: MyAttendanceDTO | null;
 }
+
+const VIEW_ALL = "__all__";
+const VIEW_GENERAL = "__general__";
 
 const LINK_LABELS: Record<string, string> = {
   drive: "Google Drive",
@@ -119,14 +125,21 @@ export function DiaADiaClient({
   isAdmin: initialIsAdmin,
   currentUserId,
   initialSessions,
+  initialStandaloneMaterials = [],
+  initialStandaloneActivities = [],
   initialRubrics,
   myAttendance,
 }: DiaADiaClientProps) {
+  const router = useRouter();
   const [sessions, setSessions] = useState<LearningSessionDTO[]>(initialSessions);
-  const [rubrics, setRubrics] = useState<RubricDTO[]>(initialRubrics);
-  const [selectedSessionId, setSelectedSessionId] = useState<string>(
-    initialSessions[0]?.id ?? ""
+  const [standaloneMaterials, setStandaloneMaterials] = useState<MaterialDTO[]>(
+    initialStandaloneMaterials
   );
+  const [standaloneActivities, setStandaloneActivities] = useState<ActivityDTO[]>(
+    initialStandaloneActivities
+  );
+  const [rubrics, setRubrics] = useState<RubricDTO[]>(initialRubrics);
+  const [selectedView, setSelectedView] = useState<string>(VIEW_ALL);
   const [previewAsAdmin, setPreviewAsAdmin] = useState<boolean>(initialIsAdmin);
   const [activeAdminDrawer, setActiveAdminDrawer] = useState<
     null | "session" | "material" | "activity" | "rubric"
@@ -138,12 +151,59 @@ export function DiaADiaClient({
   } | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  useEffect(() => {
+    setSessions(initialSessions);
+  }, [initialSessions]);
+
+  useEffect(() => {
+    setStandaloneMaterials(initialStandaloneMaterials);
+  }, [initialStandaloneMaterials]);
+
+  useEffect(() => {
+    setStandaloneActivities(initialStandaloneActivities);
+  }, [initialStandaloneActivities]);
+
+  useEffect(() => {
+    setRubrics(initialRubrics);
+  }, [initialRubrics]);
+
   const isAdmin = configured ? initialIsAdmin : previewAsAdmin;
 
   const selectedSession = useMemo(
-    () => sessions.find((s) => s.id === selectedSessionId) ?? sessions[0] ?? null,
-    [sessions, selectedSessionId]
+    () =>
+      selectedView !== VIEW_ALL && selectedView !== VIEW_GENERAL
+        ? sessions.find((s) => s.id === selectedView) ?? null
+        : null,
+    [sessions, selectedView]
   );
+
+  const sessionTitleById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of sessions) map.set(s.id, s.title);
+    return map;
+  }, [sessions]);
+
+  const allMaterials = useMemo(
+    () => [...standaloneMaterials, ...sessions.flatMap((s) => s.materials)],
+    [standaloneMaterials, sessions]
+  );
+
+  const allActivities = useMemo(
+    () => [...standaloneActivities, ...sessions.flatMap((s) => s.activities)],
+    [standaloneActivities, sessions]
+  );
+
+  const activeMaterials = useMemo(() => {
+    if (selectedView === VIEW_ALL) return allMaterials;
+    if (selectedView === VIEW_GENERAL) return standaloneMaterials;
+    return selectedSession?.materials ?? [];
+  }, [selectedView, allMaterials, standaloneMaterials, selectedSession]);
+
+  const activeActivities = useMemo(() => {
+    if (selectedView === VIEW_ALL) return allActivities;
+    if (selectedView === VIEW_GENERAL) return standaloneActivities;
+    return selectedSession?.activities ?? [];
+  }, [selectedView, allActivities, standaloneActivities, selectedSession]);
 
   const rubricMap = useMemo(() => {
     const map = new Map<string, RubricDTO>();
@@ -201,33 +261,33 @@ export function DiaADiaClient({
     }
 
     if (!configured) {
+      const updateActivityList = (list: ActivityDTO[]) =>
+        list.map((a) => {
+          if (a.id !== activityId) return a;
+          const others = a.submissions.filter((sub) => sub.student_id !== currentUserId);
+          return {
+            ...a,
+            submissions: [
+              ...others,
+              {
+                id: `local-${Date.now()}`,
+                activity_id: activityId,
+                student_id: currentUserId,
+                student_name: "Miembro en vista local",
+                url,
+                link_kind: classified.kind,
+                comment,
+                submitted_at: new Date().toISOString(),
+                feedback: null,
+                score: null,
+                feedback_released: false,
+              },
+            ],
+          };
+        });
+      setStandaloneActivities(updateActivityList);
       setSessions((prev) =>
-        prev.map((s) => ({
-          ...s,
-          activities: s.activities.map((a) => {
-            if (a.id !== activityId) return a;
-            const others = a.submissions.filter((sub) => sub.student_id !== currentUserId);
-            return {
-              ...a,
-              submissions: [
-                ...others,
-                {
-                  id: `local-${Date.now()}`,
-                  activity_id: activityId,
-                  student_id: currentUserId,
-                  student_name: "Miembro en vista local",
-                  url,
-                  link_kind: classified.kind,
-                  comment,
-                  submitted_at: new Date().toISOString(),
-                  feedback: null,
-                  score: null,
-                  feedback_released: false,
-                },
-              ],
-            };
-          }),
-        }))
+        prev.map((s) => ({ ...s, activities: updateActivityList(s.activities) }))
       );
       setStatusMessage({
         type: "ok",
@@ -242,6 +302,7 @@ export function DiaADiaClient({
         type: res.ok ? "ok" : "error",
         text: res.ok ? res.message ?? "Entrega registrada." : res.error ?? "Error al entregar.",
       });
+      if (res.ok) router.refresh();
     });
   };
 
@@ -262,7 +323,7 @@ export function DiaADiaClient({
         activities: [],
       };
       setSessions((prev) => [newSession, ...prev]);
-      setSelectedSessionId(newSession.id);
+      setSelectedView(newSession.id);
       setActiveAdminDrawer(null);
       setStatusMessage({ type: "ok", text: "Sesión creada en vista local." });
       return;
@@ -274,15 +335,18 @@ export function DiaADiaClient({
         type: res.ok ? "ok" : "error",
         text: res.ok ? res.message ?? "Sesión creada." : res.error ?? "Error al crear sesión.",
       });
-      if (res.ok) setActiveAdminDrawer(null);
+      if (res.ok) {
+        setActiveAdminDrawer(null);
+        router.refresh();
+      }
     });
   };
 
   const handleAddMaterial = (formData: FormData) => {
-    const sessionId = String(formData.get("sessionId") ?? selectedSession?.id ?? "");
+    const sessionId = String(formData.get("sessionId") ?? "").trim() || null;
     const title = String(formData.get("title") ?? "").trim();
     const url = String(formData.get("url") ?? "").trim();
-    if (!sessionId || !title || !url.startsWith("https://")) {
+    if (!title || !url.startsWith("https://")) {
       setStatusMessage({
         type: "error",
         text: "Verifica el título y que el enlace inicie con https://.",
@@ -292,25 +356,23 @@ export function DiaADiaClient({
 
     const classified = classifyExternalLink(url);
     if (!configured) {
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? {
-                ...s,
-                materials: [
-                  ...s.materials,
-                  {
-                    id: `mat-${Date.now()}`,
-                    session_id: sessionId,
-                    title,
-                    url,
-                    kind: classified.kind,
-                  },
-                ],
-              }
-            : s
-        )
-      );
+      const created: MaterialDTO = {
+        id: `mat-${Date.now()}`,
+        session_id: sessionId,
+        title,
+        url,
+        kind: classified.kind,
+        published: true,
+      };
+      if (sessionId) {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === sessionId ? { ...s, materials: [created, ...s.materials] } : s
+          )
+        );
+      } else {
+        setStandaloneMaterials((prev) => [created, ...prev]);
+      }
       setActiveAdminDrawer(null);
       setStatusMessage({
         type: "ok",
@@ -325,12 +387,15 @@ export function DiaADiaClient({
         type: res.ok ? "ok" : "error",
         text: res.ok ? res.message ?? "Material agregado." : res.error ?? "Error.",
       });
-      if (res.ok) setActiveAdminDrawer(null);
+      if (res.ok) {
+        setActiveAdminDrawer(null);
+        router.refresh();
+      }
     });
   };
 
   const handleCreateActivity = (formData: FormData) => {
-    const sessionId = String(formData.get("sessionId") ?? selectedSession?.id ?? "");
+    const sessionId = String(formData.get("sessionId") ?? "").trim() || null;
     const title = String(formData.get("title") ?? "").trim();
     const instructions = String(formData.get("instructions") ?? "").trim();
     const externalUrl = String(formData.get("externalUrl") ?? "").trim() || null;
@@ -338,30 +403,33 @@ export function DiaADiaClient({
     const dueAt = String(formData.get("dueAt") ?? "").trim() || null;
     const maxPoints = Number(formData.get("maxPoints") ?? 100);
 
+    if (!title) {
+      setStatusMessage({ type: "error", text: "Escribe el título de la actividad o tarea." });
+      return;
+    }
+
     if (!configured) {
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? {
-                ...s,
-                activities: [
-                  ...s.activities,
-                  {
-                    id: `act-${Date.now()}`,
-                    session_id: sessionId,
-                    title,
-                    instructions,
-                    due_at: dueAt,
-                    external_url: externalUrl,
-                    rubric_id: rubricId,
-                    max_points: maxPoints,
-                    submissions: [],
-                  },
-                ],
-              }
-            : s
-        )
-      );
+      const created: ActivityDTO = {
+        id: `act-${Date.now()}`,
+        session_id: sessionId,
+        title,
+        instructions,
+        due_at: dueAt,
+        external_url: externalUrl,
+        rubric_id: rubricId,
+        max_points: maxPoints,
+        published: true,
+        submissions: [],
+      };
+      if (sessionId) {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === sessionId ? { ...s, activities: [created, ...s.activities] } : s
+          )
+        );
+      } else {
+        setStandaloneActivities((prev) => [created, ...prev]);
+      }
       setActiveAdminDrawer(null);
       setStatusMessage({ type: "ok", text: "Actividad creada en vista local." });
       return;
@@ -373,7 +441,10 @@ export function DiaADiaClient({
         type: res.ok ? "ok" : "error",
         text: res.ok ? res.message ?? "Actividad creada." : res.error ?? "Error.",
       });
-      if (res.ok) setActiveAdminDrawer(null);
+      if (res.ok) {
+        setActiveAdminDrawer(null);
+        router.refresh();
+      }
     });
   };
 
@@ -422,6 +493,7 @@ export function DiaADiaClient({
         setRubricTitle("");
         setRubricDesc("");
         setActiveAdminDrawer(null);
+        router.refresh();
       }
     });
   };
@@ -433,24 +505,23 @@ export function DiaADiaClient({
     feedback: string,
     releaseFeedback: boolean
   ) => {
-    if (!configured) {
-      setSessions((prev) =>
-        prev.map((s) => ({
-          ...s,
-          activities: s.activities.map((a) =>
-            a.id === activityId
-              ? {
-                  ...a,
-                  submissions: a.submissions.map((sub) =>
-                    sub.id === submissionId
-                      ? { ...sub, score, feedback, feedback_released: releaseFeedback }
-                      : sub
-                  ),
-                }
-              : a
-          ),
-        }))
+    const applyGrade = (list: ActivityDTO[]) =>
+      list.map((a) =>
+        a.id === activityId
+          ? {
+              ...a,
+              submissions: a.submissions.map((sub) =>
+                sub.id === submissionId
+                  ? { ...sub, score, feedback, feedback_released: releaseFeedback }
+                  : sub
+              ),
+            }
+          : a
       );
+
+    if (!configured) {
+      setStandaloneActivities(applyGrade);
+      setSessions((prev) => prev.map((s) => ({ ...s, activities: applyGrade(s.activities) })));
       setStatusMessage({ type: "ok", text: "Retroalimentación actualizada en vista local." });
       return;
     }
@@ -462,6 +533,11 @@ export function DiaADiaClient({
         score,
         releaseFeedback,
       });
+      if (res.ok) {
+        setStandaloneActivities(applyGrade);
+        setSessions((prev) => prev.map((s) => ({ ...s, activities: applyGrade(s.activities) })));
+        router.refresh();
+      }
       setStatusMessage({
         type: res.ok ? "ok" : "error",
         text: res.ok ? res.message ?? "Evaluación guardada." : res.error ?? "Error.",
@@ -487,6 +563,7 @@ export function DiaADiaClient({
         setSessions((prev) =>
           prev.map((s) => (s.id === session.id ? { ...s, published: next } : s))
         );
+        router.refresh();
       }
       setStatusMessage({
         type: res.ok ? "ok" : "error",
@@ -496,22 +573,32 @@ export function DiaADiaClient({
   };
 
   const handleDeleteSession = (session: LearningSessionDTO) => {
-    if (!window.confirm(`¿Eliminar la sesión "${session.title}" junto con sus materiales y actividades?`)) {
+    if (
+      !window.confirm(
+        `¿Eliminar la sesión "${session.title}"? Sus materiales y tareas se conservarán en General (sin sesión).`
+      )
+    ) {
       return;
     }
+    const moveToGeneral = () => {
+      const detachedMats = session.materials.map((m) => ({ ...m, session_id: null }));
+      const detachedActs = session.activities.map((a) => ({ ...a, session_id: null }));
+      setStandaloneMaterials((prev) => [...detachedMats, ...prev]);
+      setStandaloneActivities((prev) => [...detachedActs, ...prev]);
+      setSessions((prev) => prev.filter((s) => s.id !== session.id));
+      setSelectedView(VIEW_ALL);
+    };
+
     if (!configured) {
-      const remaining = sessions.filter((s) => s.id !== session.id);
-      setSessions(remaining);
-      setSelectedSessionId(remaining[0]?.id ?? "");
-      setStatusMessage({ type: "ok", text: "Sesión eliminada en vista local." });
+      moveToGeneral();
+      setStatusMessage({ type: "ok", text: "Sesión eliminada; sus recursos pasaron a General." });
       return;
     }
     startTransition(async () => {
       const res = await deleteLearningSessionAction(session.id);
       if (res.ok) {
-        const remaining = sessions.filter((s) => s.id !== session.id);
-        setSessions(remaining);
-        setSelectedSessionId(remaining[0]?.id ?? "");
+        moveToGeneral();
+        router.refresh();
       }
       setStatusMessage({
         type: res.ok ? "ok" : "error",
@@ -522,24 +609,26 @@ export function DiaADiaClient({
 
   const handleToggleMaterialVisibility = (mat: MaterialDTO) => {
     const next = !(mat.published ?? true);
-    if (!configured) {
+    const apply = () => {
+      setStandaloneMaterials((prev) =>
+        prev.map((m) => (m.id === mat.id ? { ...m, published: next } : m))
+      );
       setSessions((prev) =>
         prev.map((s) => ({
           ...s,
           materials: s.materials.map((m) => (m.id === mat.id ? { ...m, published: next } : m)),
         }))
       );
+    };
+    if (!configured) {
+      apply();
       return;
     }
     startTransition(async () => {
       const res = await toggleMaterialPublishedAction(mat.id, next);
       if (res.ok) {
-        setSessions((prev) =>
-          prev.map((s) => ({
-            ...s,
-            materials: s.materials.map((m) => (m.id === mat.id ? { ...m, published: next } : m)),
-          }))
-        );
+        apply();
+        router.refresh();
       }
       setStatusMessage({
         type: res.ok ? "ok" : "error",
@@ -550,24 +639,24 @@ export function DiaADiaClient({
 
   const handleDeleteMaterial = (mat: MaterialDTO) => {
     if (!window.confirm(`¿Eliminar el material "${mat.title}"?`)) return;
-    if (!configured) {
+    const apply = () => {
+      setStandaloneMaterials((prev) => prev.filter((m) => m.id !== mat.id));
       setSessions((prev) =>
         prev.map((s) => ({
           ...s,
           materials: s.materials.filter((m) => m.id !== mat.id),
         }))
       );
+    };
+    if (!configured) {
+      apply();
       return;
     }
     startTransition(async () => {
       const res = await deleteMaterialAction(mat.id);
       if (res.ok) {
-        setSessions((prev) =>
-          prev.map((s) => ({
-            ...s,
-            materials: s.materials.filter((m) => m.id !== mat.id),
-          }))
-        );
+        apply();
+        router.refresh();
       }
       setStatusMessage({
         type: res.ok ? "ok" : "error",
@@ -578,24 +667,26 @@ export function DiaADiaClient({
 
   const handleToggleActivityVisibility = (act: ActivityDTO) => {
     const next = !(act.published ?? true);
-    if (!configured) {
+    const apply = () => {
+      setStandaloneActivities((prev) =>
+        prev.map((a) => (a.id === act.id ? { ...a, published: next } : a))
+      );
       setSessions((prev) =>
         prev.map((s) => ({
           ...s,
           activities: s.activities.map((a) => (a.id === act.id ? { ...a, published: next } : a)),
         }))
       );
+    };
+    if (!configured) {
+      apply();
       return;
     }
     startTransition(async () => {
       const res = await toggleActivityPublishedAction(act.id, next);
       if (res.ok) {
-        setSessions((prev) =>
-          prev.map((s) => ({
-            ...s,
-            activities: s.activities.map((a) => (a.id === act.id ? { ...a, published: next } : a)),
-          }))
-        );
+        apply();
+        router.refresh();
       }
       setStatusMessage({
         type: res.ok ? "ok" : "error",
@@ -606,24 +697,24 @@ export function DiaADiaClient({
 
   const handleDeleteActivity = (act: ActivityDTO) => {
     if (!window.confirm(`¿Eliminar la actividad "${act.title}" y sus entregas?`)) return;
-    if (!configured) {
+    const apply = () => {
+      setStandaloneActivities((prev) => prev.filter((a) => a.id !== act.id));
       setSessions((prev) =>
         prev.map((s) => ({
           ...s,
           activities: s.activities.filter((a) => a.id !== act.id),
         }))
       );
+    };
+    if (!configured) {
+      apply();
       return;
     }
     startTransition(async () => {
       const res = await deleteActivityAction(act.id);
       if (res.ok) {
-        setSessions((prev) =>
-          prev.map((s) => ({
-            ...s,
-            activities: s.activities.filter((a) => a.id !== act.id),
-          }))
-        );
+        apply();
+        router.refresh();
       }
       setStatusMessage({
         type: res.ok ? "ok" : "error",
@@ -688,16 +779,6 @@ export function DiaADiaClient({
                 variant="glass"
                 size="sm"
                 onClick={() =>
-                  setActiveAdminDrawer(activeAdminDrawer === "session" ? null : "session")
-                }
-              >
-                + Sesión
-              </Button>
-              <Button
-                type="button"
-                variant="glass"
-                size="sm"
-                onClick={() =>
                   setActiveAdminDrawer(activeAdminDrawer === "material" ? null : "material")
                 }
               >
@@ -711,7 +792,7 @@ export function DiaADiaClient({
                   setActiveAdminDrawer(activeAdminDrawer === "activity" ? null : "activity")
                 }
               >
-                + Actividad
+                + Actividad / Tarea
               </Button>
               <Button
                 type="button"
@@ -722,6 +803,16 @@ export function DiaADiaClient({
                 }
               >
                 + Rúbrica
+              </Button>
+              <Button
+                type="button"
+                variant="glass"
+                size="sm"
+                onClick={() =>
+                  setActiveAdminDrawer(activeAdminDrawer === "session" ? null : "session")
+                }
+              >
+                + Sesión (opcional)
               </Button>
             </>
           ) : null}
@@ -807,15 +898,14 @@ export function DiaADiaClient({
         </form>
       ) : null}
 
-      {isAdmin && activeAdminDrawer === "material" && selectedSession ? (
+      {isAdmin && activeAdminDrawer === "material" ? (
         <form
           action={handleAddMaterial}
           className="grid grid-cols-1 gap-4 rounded-[20px] border border-marino/15 bg-crema-elevada p-6 md:grid-cols-3"
         >
-          <input type="hidden" name="sessionId" value={selectedSession.id} />
           <div className="md:col-span-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-marino">
-              Agregar material externo a: {selectedSession.title}
+              Subir material externo (sin necesidad de abrir sesión)
             </h2>
             <button
               type="button"
@@ -825,14 +915,25 @@ export function DiaADiaClient({
               Cerrar
             </button>
           </div>
-          <Input name="title" placeholder="Título del material (ej. Guía de cláusulas operativas)" required />
+          <Input
+            name="title"
+            placeholder="Título del material (ej. Guía de cláusulas operativas)"
+            required
+          />
           <Input
             name="url"
             type="url"
             placeholder="https://docs.google.com/... o https://notion.so/..."
             required
-            className="md:col-span-2"
           />
+          <Select name="sessionId" defaultValue={selectedSession?.id ?? ""}>
+            <option value="">General (sin sesión)</option>
+            {sessions.map((s) => (
+              <option key={s.id} value={s.id}>
+                Sesión: {s.title}
+              </option>
+            ))}
+          </Select>
           <div className="md:col-span-3 flex justify-end">
             <Button type="submit" disabled={isPending}>
               Guardar enlace de material
@@ -841,15 +942,14 @@ export function DiaADiaClient({
         </form>
       ) : null}
 
-      {isAdmin && activeAdminDrawer === "activity" && selectedSession ? (
+      {isAdmin && activeAdminDrawer === "activity" ? (
         <form
           action={handleCreateActivity}
           className="grid grid-cols-1 gap-4 rounded-[20px] border border-marino/15 bg-crema-elevada p-6 md:grid-cols-2"
         >
-          <input type="hidden" name="sessionId" value={selectedSession.id} />
           <div className="md:col-span-2 flex items-center justify-between">
             <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-marino">
-              Nueva actividad para: {selectedSession.title}
+              Nueva actividad o tarea (sin necesidad de abrir sesión)
             </h2>
             <button
               type="button"
@@ -859,7 +959,15 @@ export function DiaADiaClient({
               Cerrar
             </button>
           </div>
-          <Input name="title" placeholder="Título de la actividad" required />
+          <Input name="title" placeholder="Título de la actividad o tarea" required />
+          <Select name="sessionId" defaultValue={selectedSession?.id ?? ""}>
+            <option value="">General (sin sesión)</option>
+            {sessions.map((s) => (
+              <option key={s.id} value={s.id}>
+                Sesión: {s.title}
+              </option>
+            ))}
+          </Select>
           <Select name="rubricId" defaultValue="">
             <option value="">Sin rúbrica adjunta</option>
             {rubrics.map((r) => (
@@ -868,9 +976,13 @@ export function DiaADiaClient({
               </option>
             ))}
           </Select>
-          <Input name="externalUrl" type="url" placeholder="Enlace de plantilla opcional (https://...)" />
-          <div className="grid grid-cols-2 gap-3">
-            <Input name="dueAt" type="datetime-local" />
+          <Input
+            name="externalUrl"
+            type="url"
+            placeholder="Enlace de apoyo opcional (https://...)"
+          />
+          <div className="grid grid-cols-2 gap-3 md:col-span-2">
+            <Input name="dueAt" type="datetime-local" title="Fecha límite opcional" />
             <Input name="maxPoints" type="number" defaultValue={100} min={1} max={1000} />
           </div>
           <Textarea
@@ -991,57 +1103,116 @@ export function DiaADiaClient({
         </form>
       ) : null}
 
-      {/* Composición editorial asimétrica: 4 columnas sesiones + 8 columnas contenido */}
+      {/* Composición editorial asimétrica: 4 columnas navegación + 8 columnas contenido */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <aside className="space-y-3 lg:col-span-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
-            Programa por sesiones ({sessions.length})
-          </p>
-          <div className="space-y-2.5">
-            {sessions.map((session, index) => {
-              const isSelected = selectedSession?.id === session.id;
-              return (
-                <button
-                  key={session.id}
-                  type="button"
-                  onClick={() => setSelectedSessionId(session.id)}
-                  className={`w-full rounded-[18px] border p-4 text-left transition-all cursor-pointer ${
-                    isSelected
-                      ? "border-marino bg-marino text-crema shadow-[0_12px_28px_rgba(17,34,66,0.16)]"
-                      : "border-marino/12 bg-crema-elevada text-marino hover:border-marino/35"
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.12em]">
-                    <span className={isSelected ? "text-dorado font-semibold" : "text-marino/55"}>
-                      Sesión {String(sessions.length - index).padStart(2, "0")}
-                    </span>
-                    <span className={isSelected ? "text-crema/70" : "text-marino/55"}>
-                      {session.session_date}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-[15px] font-medium leading-snug">{session.title}</p>
-                  <p
-                    className={`mt-2 text-xs ${
-                      isSelected ? "text-crema/70" : "text-marino/65"
+        <aside className="space-y-4 lg:col-span-4">
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
+              Vista rápida
+            </p>
+            <button
+              type="button"
+              onClick={() => setSelectedView(VIEW_ALL)}
+              className={`w-full rounded-[16px] border p-4 text-left transition-all cursor-pointer ${
+                selectedView === VIEW_ALL
+                  ? "border-marino bg-marino text-crema shadow-[0_12px_28px_rgba(17,34,66,0.16)]"
+                  : "border-marino/12 bg-crema-elevada text-marino hover:border-marino/35"
+              }`}
+            >
+              <p
+                className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                  selectedView === VIEW_ALL ? "text-dorado" : "text-marino/55"
+                }`}
+              >
+                Todo Día a día
+              </p>
+              <p className="mt-1 text-[15px] font-medium">Todos los materiales y tareas</p>
+              <p
+                className={`mt-1.5 text-xs ${
+                  selectedView === VIEW_ALL ? "text-crema/70" : "text-marino/65"
+                }`}
+              >
+                {allMaterials.filter((m) => isAdmin || (m.published ?? true)).length} materiales ·{" "}
+                {allActivities.filter((a) => isAdmin || (a.published ?? true)).length} actividades
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedView(VIEW_GENERAL)}
+              className={`w-full rounded-[16px] border p-4 text-left transition-all cursor-pointer ${
+                selectedView === VIEW_GENERAL
+                  ? "border-marino bg-marino text-crema shadow-[0_12px_28px_rgba(17,34,66,0.16)]"
+                  : "border-marino/12 bg-crema-elevada text-marino hover:border-marino/35"
+              }`}
+            >
+              <p
+                className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${
+                  selectedView === VIEW_GENERAL ? "text-dorado" : "text-marino/55"
+                }`}
+              >
+                Independiente
+              </p>
+              <p className="mt-1 text-[15px] font-medium">General (sin sesión)</p>
+              <p
+                className={`mt-1.5 text-xs ${
+                  selectedView === VIEW_GENERAL ? "text-crema/70" : "text-marino/65"
+                }`}
+              >
+                {standaloneMaterials.filter((m) => isAdmin || (m.published ?? true)).length}{" "}
+                materiales ·{" "}
+                {standaloneActivities.filter((a) => isAdmin || (a.published ?? true)).length}{" "}
+                actividades
+              </p>
+            </button>
+          </div>
+
+          {sessions.length > 0 ? (
+            <div className="space-y-2.5 border-t border-marino/10 pt-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
+                Sesiones / Carpetas opcionales ({sessions.length})
+              </p>
+              {sessions.map((session, index) => {
+                const isSelected = selectedView === session.id;
+                return (
+                  <button
+                    key={session.id}
+                    type="button"
+                    onClick={() => setSelectedView(session.id)}
+                    className={`w-full rounded-[18px] border p-4 text-left transition-all cursor-pointer ${
+                      isSelected
+                        ? "border-marino bg-marino text-crema shadow-[0_12px_28px_rgba(17,34,66,0.16)]"
+                        : "border-marino/12 bg-crema-elevada text-marino hover:border-marino/35"
                     }`}
                   >
-                    {session.materials.length} materiales · {session.activities.length} actividades
-                  </p>
-                </button>
-              );
-            })}
-          </div>
+                    <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.12em]">
+                      <span className={isSelected ? "text-dorado font-semibold" : "text-marino/55"}>
+                        Sesión {String(sessions.length - index).padStart(2, "0")}
+                      </span>
+                      <span className={isSelected ? "text-crema/70" : "text-marino/55"}>
+                        {session.session_date}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[15px] font-medium leading-snug">{session.title}</p>
+                    <p
+                      className={`mt-2 text-xs ${
+                        isSelected ? "text-crema/70" : "text-marino/65"
+                      }`}
+                    >
+                      {session.materials.length} materiales · {session.activities.length} actividades
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </aside>
 
         <section className="space-y-6 lg:col-span-8">
-          {!selectedSession ? (
-            <div className="rounded-[20px] border border-marino/12 bg-crema-elevada p-8 text-sm text-marino/75">
-              Aún no hay sesiones publicadas en Día a día.
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-marino/12 pb-5">
-                <div>
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-marino/12 pb-5">
+            <div>
+              {selectedSession ? (
+                <>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/60">
                       {selectedSession.session_date}
@@ -1060,155 +1231,197 @@ export function DiaADiaClient({
                       {selectedSession.description}
                     </p>
                   ) : null}
-                </div>
-
-                {isAdmin ? (
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => handleToggleSessionVisibility(selectedSession)}
-                    >
-                      {selectedSession.published ? "Ocultar sesión" : "Publicar sesión"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => handleDeleteSession(selectedSession)}
-                      className="!border-ladrillo/35 !text-ladrillo hover:!bg-ladrillo/10"
-                    >
-                      Eliminar sesión
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-
-              {/* Materiales de apoyo (enlaces externos) */}
-              <div className="space-y-3">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
-                  Materiales de apoyo
-                </h3>
-                {selectedSession.materials.filter((m) => isAdmin || (m.published ?? true)).length ===
-                0 ? (
-                  <p className="text-sm text-marino/60">
-                    Sin materiales enlazados en esta sesión.
+                </>
+              ) : selectedView === VIEW_GENERAL ? (
+                <>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/60">
+                    Publicación directa · Independiente de sesiones
                   </p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {selectedSession.materials
-                      .filter((m) => isAdmin || (m.published ?? true))
-                      .map((mat) => {
-                        const isMatHidden = !(mat.published ?? true);
-                        return (
-                          <div
-                            key={mat.id}
-                            className={`flex flex-col justify-between gap-3 rounded-[16px] border p-4 transition-colors ${
-                              isMatHidden
-                                ? "border-ladrillo/30 bg-marino/[0.03]"
-                                : "border-marino/12 bg-crema-elevada hover:border-marino"
-                            }`}
-                          >
-                            <a
-                              href={mat.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="group flex items-start justify-between gap-3"
-                            >
-                              <div>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="inline-block rounded-full bg-marino px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
-                                    {LINK_LABELS[mat.kind] ?? "Enlace"}
-                                  </span>
-                                  {isMatHidden ? (
-                                    <span className="rounded-full border border-ladrillo/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
-                                      Oculto
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <p className="mt-2 text-sm font-medium text-marino group-hover:underline">
-                                  {mat.title}
-                                </p>
-                              </div>
-                              <span className="text-xs font-medium text-marino/55">↗</span>
-                            </a>
+                  <h2 className="mt-1 text-2xl font-light uppercase tracking-[0.04em] text-marino sm:text-3xl">
+                    General · Materiales y tareas
+                  </h2>
+                  <p className="mt-2 max-w-2xl text-sm font-normal leading-relaxed text-marino/80">
+                    Recursos y actividades publicados directamente sin estar agrupados en una sesión
+                    específica.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/60">
+                    Vista completa del club
+                  </p>
+                  <h2 className="mt-1 text-2xl font-light uppercase tracking-[0.04em] text-marino sm:text-3xl">
+                    Todos los materiales y tareas
+                  </h2>
+                  <p className="mt-2 max-w-2xl text-sm font-normal leading-relaxed text-marino/80">
+                    Todos los enlaces de lectura y actividades vigentes, tanto generales como los
+                    agrupados por sesión.
+                  </p>
+                </>
+              )}
+            </div>
 
-                            {isAdmin ? (
-                              <div className="flex items-center justify-end gap-2 border-t border-marino/10 pt-2 text-[11px]">
-                                <button
-                                  type="button"
-                                  disabled={isPending}
-                                  onClick={() => handleToggleMaterialVisibility(mat)}
-                                  className="cursor-pointer font-medium text-marino/75 hover:text-marino"
-                                >
-                                  {isMatHidden ? "Mostrar" : "Ocultar"}
-                                </button>
-                                <span className="text-marino/25">·</span>
-                                <button
-                                  type="button"
-                                  disabled={isPending}
-                                  onClick={() => handleDeleteMaterial(mat)}
-                                  className="cursor-pointer font-medium text-ladrillo hover:underline"
-                                >
-                                  Eliminar
-                                </button>
-                              </div>
+            {isAdmin && selectedSession ? (
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => handleToggleSessionVisibility(selectedSession)}
+                >
+                  {selectedSession.published ? "Ocultar sesión" : "Publicar sesión"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => handleDeleteSession(selectedSession)}
+                  className="!border-ladrillo/35 !text-ladrillo hover:!bg-ladrillo/10"
+                >
+                  Eliminar sesión
+                </Button>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Materiales de apoyo (enlaces externos) */}
+          <div className="space-y-3">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
+              Materiales de apoyo
+            </h3>
+            {activeMaterials.filter((m) => isAdmin || (m.published ?? true)).length === 0 ? (
+              <p className="text-sm text-marino/60">
+                Aún no hay materiales enlazados en esta vista.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {activeMaterials
+                  .filter((m) => isAdmin || (m.published ?? true))
+                  .map((mat) => {
+                    const isMatHidden = !(mat.published ?? true);
+                    const sessionLabel = mat.session_id
+                      ? sessionTitleById.get(mat.session_id) ?? null
+                      : null;
+                    return (
+                      <div
+                        key={mat.id}
+                        className={`flex flex-col justify-between gap-3 rounded-[16px] border p-4 transition-colors ${
+                          isMatHidden
+                            ? "border-ladrillo/30 bg-marino/[0.03]"
+                            : "border-marino/12 bg-crema-elevada hover:border-marino"
+                        }`}
+                      >
+                        <a
+                          href={mat.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group flex items-start justify-between gap-3"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-block rounded-full bg-marino px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
+                                {LINK_LABELS[mat.kind] ?? "Enlace"}
+                              </span>
+                              {selectedView === VIEW_ALL && sessionLabel ? (
+                                <span className="rounded-full border border-marino/15 bg-crema px-2 py-0.5 text-[10px] text-marino/70">
+                                  {sessionLabel}
+                                </span>
+                              ) : null}
+                              {isMatHidden ? (
+                                <span className="rounded-full border border-ladrillo/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
+                                  Oculto
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-2 text-sm font-medium text-marino group-hover:underline">
+                              {mat.title}
+                            </p>
+                          </div>
+                          <span className="text-xs font-medium text-marino/55">↗</span>
+                        </a>
+
+                        {isAdmin ? (
+                          <div className="flex items-center justify-end gap-2 border-t border-marino/10 pt-2 text-[11px]">
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => handleToggleMaterialVisibility(mat)}
+                              className="cursor-pointer font-medium text-marino/75 hover:text-marino"
+                            >
+                              {isMatHidden ? "Mostrar" : "Ocultar"}
+                            </button>
+                            <span className="text-marino/25">·</span>
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => handleDeleteMaterial(mat)}
+                              className="cursor-pointer font-medium text-ladrillo hover:underline"
+                            >
+                              Eliminar
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+
+          {/* Actividades, entregas y rúbricas */}
+          <div className="space-y-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
+              Actividades y entregas
+            </h3>
+
+            {activeActivities.filter((a) => isAdmin || (a.published ?? true)).length === 0 ? (
+              <p className="text-sm text-marino/60">
+                No hay actividades o tareas publicadas en esta vista.
+              </p>
+            ) : (
+              activeActivities
+                .filter((a) => isAdmin || (a.published ?? true))
+                .map((activity) => {
+                  const rubric = activity.rubric_id
+                    ? rubricMap.get(activity.rubric_id) ?? null
+                    : null;
+                  const ownSubmission = activity.submissions.find(
+                    (s) => s.student_id === currentUserId
+                  );
+                  const rubricOpen = expandedRubricId === activity.id;
+                  const isActHidden = !(activity.published ?? true);
+                  const actSessionLabel = activity.session_id
+                    ? sessionTitleById.get(activity.session_id) ?? null
+                    : null;
+
+                  return (
+                    <article
+                      key={activity.id}
+                      className={`rounded-[20px] border p-6 space-y-5 ${
+                        isActHidden
+                          ? "border-ladrillo/30 bg-marino/[0.03]"
+                          : "border-marino/12 bg-crema-elevada"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-lg font-medium text-marino">
+                              {activity.title}
+                            </h4>
+                            {selectedView === VIEW_ALL && actSessionLabel ? (
+                              <span className="rounded-full border border-marino/15 bg-crema px-2.5 py-0.5 text-[10px] text-marino/70">
+                                {actSessionLabel}
+                              </span>
+                            ) : null}
+                            {isActHidden ? (
+                              <span className="rounded-full border border-ladrillo/40 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
+                                Oculta
+                              </span>
                             ) : null}
                           </div>
-                        );
-                      })}
-                  </div>
-                )}
-              </div>
-
-              {/* Actividades, entregas y rúbricas */}
-              <div className="space-y-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
-                  Actividades y entregas
-                </h3>
-
-                {selectedSession.activities.filter((a) => isAdmin || (a.published ?? true))
-                  .length === 0 ? (
-                  <p className="text-sm text-marino/60">
-                    No hay actividades asignadas en esta sesión.
-                  </p>
-                ) : (
-                  selectedSession.activities
-                    .filter((a) => isAdmin || (a.published ?? true))
-                    .map((activity) => {
-                      const rubric = activity.rubric_id
-                        ? rubricMap.get(activity.rubric_id) ?? null
-                        : null;
-                      const ownSubmission = activity.submissions.find(
-                        (s) => s.student_id === currentUserId
-                      );
-                      const rubricOpen = expandedRubricId === activity.id;
-                      const isActHidden = !(activity.published ?? true);
-
-                      return (
-                        <article
-                          key={activity.id}
-                          className={`rounded-[20px] border p-6 space-y-5 ${
-                            isActHidden
-                              ? "border-ladrillo/30 bg-marino/[0.03]"
-                              : "border-marino/12 bg-crema-elevada"
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h4 className="text-lg font-medium text-marino">
-                                  {activity.title}
-                                </h4>
-                                {isActHidden ? (
-                                  <span className="rounded-full border border-ladrillo/40 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
-                                    Oculta
-                                  </span>
-                                ) : null}
-                              </div>
                               {activity.instructions ? (
                                 <p className="mt-1.5 text-sm font-normal leading-relaxed text-marino/80">
                                   {activity.instructions}
@@ -1431,12 +1644,10 @@ export function DiaADiaClient({
                           </div>
                         )}
                       </article>
-                    );
-                  })
-                )}
-              </div>
-            </>
-          )}
+                  );
+                })
+            )}
+          </div>
         </section>
       </div>
     </div>
