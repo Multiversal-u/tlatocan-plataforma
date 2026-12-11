@@ -1,21 +1,33 @@
 import type { Metadata } from "next";
-import { Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
 /**
- * Tipografía aprobada: Montserrat (versión delgada 100/200 para display y subtítulos,
- * 300/400/500/600 para lectura extensa, formularios y tablas operativas).
+ * Tipografía aprobada: Montserrat variable (pesos 100–900, normal e itálica, licencia SIL OFL).
+ * Empaquetada localmente con next/font/local para evitar fallos intermitentes de Google Fonts
+ * en builds de Vercel sin caché y garantizar carga instantánea desde el mismo origen.
  *
  * Nota sobre Aquatico Regular: el archivo entregado es de licencia "Personal Use"
  * (prohíbe incrustarlo en web sin licencia comercial y carece de acentos/ñ).
  * Cuando el club adquiera la licencia web comercial, se puede cargar con next/font/local
- * desde public/fonts/Aquatico-Regular.woff2 y asignarla a --font-display en el componente <Display>.
+ * desde app/fonts/Aquatico-Regular.woff2 y asignarla a --font-display en el componente <Display>.
  */
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  weight: ["100", "200", "300", "400", "500", "600", "700"],
+const montserrat = localFont({
+  src: [
+    {
+      path: "./fonts/montserrat-latin.woff2",
+      weight: "100 900",
+      style: "normal",
+    },
+    {
+      path: "./fonts/montserrat-latin-italic.woff2",
+      weight: "100 900",
+      style: "italic",
+    },
+  ],
   variable: "--font-montserrat",
   display: "swap",
+  fallback: ["system-ui", "-apple-system", "sans-serif"],
 });
 
 export const metadata: Metadata = {
