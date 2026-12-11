@@ -11,9 +11,9 @@ export default async function AuthenticatedAppLayout({
   const profile = isSupabaseConfigured() ? await getCurrentProfile() : null;
 
   return (
-    <div className="min-h-screen bg-crema text-marino">
+    <div className="min-h-screen bg-editorial-grid text-marino">
       <AppNavbar profile={profile} />
-      <main className="mx-auto max-w-[1360px] px-4 py-8 sm:px-8">{children}</main>
+      <main className="mx-auto max-w-[1360px] px-4 pt-7 pb-12 sm:px-8">{children}</main>
     </div>
   );
 }

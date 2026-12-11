@@ -1,10 +1,10 @@
 import React from "react";
 
 /**
- * Barra superior institucional a todo el ancho. Fondo marino (vidrio esmerilado
- * con respaldo opaco) para que el logotipo claro siempre tenga alto contraste.
- * Va pegada al borde superior y SIN margen inferior: el contenido arranca justo
- * debajo de ella.
+ * Cápsula flotante institucional de vidrio esmerilado marino (diseño Figma 5:4 / 8:18).
+ * Altura fija de 64px, esquinas pill (`rounded-full`) y fondo translúcido `glass-navy`
+ * con brillo especular interior para que el logotipo claro destaque con alto contraste
+ * mientras el contenido fluye por detrás al hacer scroll.
  */
 export function SiteHeader({
   logo,
@@ -18,22 +18,26 @@ export function SiteHeader({
   below?: React.ReactNode;
 }) {
   return (
-    <header className="glass-header-navy sticky top-0 z-40 w-full">
-      <div className="mx-auto flex h-[72px] max-w-[1360px] items-center justify-between gap-6 px-4 sm:px-8">
+    <header className="pointer-events-none sticky top-3 z-40 w-full px-3 sm:px-6 lg:px-10">
+      <div className="glass-navy pointer-events-auto mx-auto flex h-[64px] max-w-[1340px] items-center justify-between gap-4 rounded-full pl-5 pr-3 sm:pl-6 sm:pr-3.5">
         <div className="flex shrink-0 items-center">{logo}</div>
         {center ? (
           <nav
             aria-label="Navegación principal"
-            className="hidden flex-1 items-center justify-center gap-1.5 md:flex"
+            className="hidden flex-1 items-center justify-center gap-1 md:flex"
           >
             {center}
           </nav>
         ) : (
           <div className="flex-1" />
         )}
-        <div className="flex shrink-0 items-center gap-3">{actions}</div>
+        <div className="flex shrink-0 items-center gap-2.5">{actions}</div>
       </div>
-      {below}
+      {below ? (
+        <div className="pointer-events-auto mx-auto mt-2 max-w-[1340px] md:hidden">
+          {below}
+        </div>
+      ) : null}
     </header>
   );
 }

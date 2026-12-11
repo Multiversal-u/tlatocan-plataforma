@@ -3,7 +3,8 @@
 import React, { useActionState } from "react";
 import Link from "next/link";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
-import { Button, Input } from "@/components/ui/Primitives";
+import { Button, Input, PasswordInput } from "@/components/ui/Primitives";
+import { Reveal } from "@/components/motion/MotionPrimitives";
 import { loginAction, type AuthActionState } from "../actions";
 
 const initialState: AuthActionState = {};
@@ -13,16 +14,17 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen grid-cols-1 lg:grid-cols-12">
-      {/* Panel izquierdo marino institucional (diseño aprobado en Figma) */}
-      <aside className="flex flex-col justify-between bg-marino p-8 text-crema sm:p-14 lg:col-span-5">
-        <div>
-          <Link href="/" className="inline-block">
-            <TlatocanLogo variant="reverse-full" size="lg" />
+      {/* Panel izquierdo marino institucional con profundidad arquitectónica (Figma 7:10) */}
+      <aside className="bg-navy-architectural relative flex flex-col justify-between overflow-hidden p-8 text-crema sm:p-14 lg:col-span-5">
+        <Reveal>
+          <Link href="/" className="inline-block transition-opacity hover:opacity-90">
+            <TlatocanLogo variant="reverse-full" size="lg" priority />
           </Link>
-        </div>
+        </Reveal>
 
-        <div className="mt-12 space-y-6">
-          <h2 className="text-3xl font-extralight leading-snug text-crema">
+        <Reveal delay={0.08} className="mt-12 space-y-6">
+          <div className="h-[2px] w-14 bg-dorado" aria-hidden="true" />
+          <h2 className="text-3xl font-extralight leading-snug text-crema sm:text-[34px]">
             Cada cuenta ve solo lo que le corresponde.
           </h2>
           <p className="max-w-md text-[15px] font-light leading-relaxed text-crema/75">
@@ -39,20 +41,21 @@ export default function LoginPage() {
               </span>
             ))}
           </div>
-        </div>
+        </Reveal>
       </aside>
 
-      {/* Panel derecho crema con formulario */}
-      <main className="flex items-center justify-center bg-crema px-6 py-12 sm:px-14 lg:col-span-7">
-        <div className="w-full max-w-[440px]">
+      {/* Panel derecho crema editorial con formulario (Figma 7:26) */}
+      <main className="bg-editorial-grid flex items-center justify-center px-6 py-12 sm:px-14 lg:col-span-7">
+        <Reveal className="w-full max-w-[460px] rounded-[24px] border border-marino/10 bg-crema/92 p-7 shadow-[0_18px_50px_rgba(17,34,66,0.07)] backdrop-blur-md sm:p-10">
           <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">
             Acceso
           </span>
-          <h1 className="mt-2 text-5xl font-extralight tracking-[-0.02em] text-marino">
+          <h1 className="mt-2 text-4xl font-extralight tracking-[-0.02em] text-marino sm:text-5xl">
             Iniciar sesión
           </h1>
+          <div className="mt-3.5 h-[2px] w-16 bg-dorado" aria-hidden="true" />
 
-          <form action={formAction} className="mt-9 space-y-5">
+          <form action={formAction} className="mt-8 space-y-5">
             {state.error && (
               <div
                 role="alert"
@@ -86,17 +89,21 @@ export default function LoginPage() {
               >
                 Contraseña
               </label>
-              <Input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 required
                 autoComplete="current-password"
                 placeholder="••••••••••"
               />
             </div>
 
-            <Button type="submit" size="lg" className="w-full" disabled={pending}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full shadow-[0_8px_22px_rgba(197,160,89,0.28)]"
+              disabled={pending}
+            >
               {pending ? "Verificando acceso..." : "Entrar"}
             </Button>
           </form>
@@ -116,7 +123,7 @@ export default function LoginPage() {
               inicial que te proporcionó la Mesa Directiva.
             </p>
           </div>
-        </div>
+        </Reveal>
       </main>
     </div>
   );

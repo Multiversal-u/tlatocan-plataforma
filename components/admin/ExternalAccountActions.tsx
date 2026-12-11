@@ -5,7 +5,7 @@ import {
   resetPasswordDirectAction,
   setMemberGovernanceAction,
 } from "@/app/admin/actions";
-import { Button, Input } from "@/components/ui/Primitives";
+import { Button, PasswordInput } from "@/components/ui/Primitives";
 
 export function ExternalAccountActions({
   userId,
@@ -111,15 +111,17 @@ export function ExternalAccountActions({
 
       {openReset ? (
         <form onSubmit={handleReset} className="mt-2 flex items-center justify-end gap-1.5">
-          <Input
-            type="text"
-            minLength={8}
-            required
-            value={tempPassword}
-            onChange={(e) => setTempPassword(e.target.value)}
-            placeholder="Nueva clave (8+)"
-            className="w-36 !py-1 !text-xs"
-          />
+          <div className="w-44">
+            <PasswordInput
+              compact
+              minLength={8}
+              required
+              autoComplete="new-password"
+              value={tempPassword}
+              onChange={(e) => setTempPassword(e.target.value)}
+              placeholder="Nueva clave (8+)"
+            />
+          </div>
           <Button type="submit" size="sm" disabled={isPending}>
             Guardar
           </Button>

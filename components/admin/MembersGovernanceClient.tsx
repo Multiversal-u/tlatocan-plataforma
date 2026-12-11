@@ -6,7 +6,7 @@ import {
   setMemberGovernanceAction,
 } from "@/app/admin/actions";
 import { SUGGESTED_BOARD_TITLES, type AccountLevel } from "@/lib/auth/types";
-import { Button, Input, Select } from "@/components/ui/Primitives";
+import { Button, Input, PasswordInput, Select } from "@/components/ui/Primitives";
 
 export interface MemberRowDTO {
   id: string;
@@ -698,10 +698,10 @@ export function MembersGovernanceClient({
               <label className="mb-1 block text-xs font-semibold uppercase tracking-[0.08em] text-marino/75">
                 Nueva contraseña temporal (mínimo 8 caracteres)
               </label>
-              <Input
-                type="text"
+              <PasswordInput
                 minLength={8}
                 required
+                autoComplete="new-password"
                 value={tempPassword}
                 onChange={(e) => setTempPassword(e.target.value)}
                 placeholder="Ej. Tlatocan2027!"

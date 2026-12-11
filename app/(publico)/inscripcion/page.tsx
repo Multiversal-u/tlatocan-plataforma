@@ -4,7 +4,8 @@ import React, { useActionState } from "react";
 import Link from "next/link";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
 import { SiteHeader } from "@/components/layout/SiteHeader";
-import { Button, Input, Select, Textarea } from "@/components/ui/Primitives";
+import { Button, Input, PasswordInput, Select, Textarea } from "@/components/ui/Primitives";
+import { Reveal } from "@/components/motion/MotionPrimitives";
 import { FCA_DEGREES } from "@/lib/validators";
 import {
   submitClubApplicationAction,
@@ -20,25 +21,25 @@ export default function InscripcionPage() {
   );
 
   return (
-    <div className="min-h-screen bg-crema text-marino">
+    <div className="min-h-screen bg-editorial-grid text-marino">
       <SiteHeader
         logo={
           <Link href="/" aria-label="Club de Debate Tlatocan — inicio" className="flex items-center">
-            <TlatocanLogo variant="lockup" size="md" priority />
+            <TlatocanLogo variant="lockup" size="sm" priority />
           </Link>
         }
         actions={
           <Link
             href="/login"
-            className="rounded-full border border-crema/25 px-4 py-2 text-xs font-medium text-crema hover:bg-crema/10"
+            className="rounded-full border border-crema/25 bg-crema/5 px-4 py-2 text-xs font-medium text-crema transition-colors hover:bg-crema/15"
           >
             Ya tengo cuenta
           </Link>
         }
       />
 
-      <main className="mx-auto grid max-w-[1160px] grid-cols-1 gap-12 px-6 py-12 lg:grid-cols-12">
-        <aside className="lg:col-span-4">
+      <main className="mx-auto grid max-w-[1180px] grid-cols-1 gap-12 px-6 pt-10 pb-16 lg:grid-cols-12">
+        <Reveal className="lg:col-span-4">
           <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">
             Inscripción estudiantil · FCA UNAM
           </span>
@@ -51,7 +52,7 @@ export default function InscripcionPage() {
             Facultad de Contaduría y Administración (Administración, Contaduría, Informática y
             Negocios Internacionales).
           </p>
-          <ul className="mt-5 space-y-2.5 rounded-[16px] border border-marino/12 bg-crema-elevada p-4 text-xs leading-relaxed text-marino/80">
+          <ul className="glass-cream mt-5 space-y-2.5 rounded-[18px] p-5 text-xs leading-relaxed text-marino/80">
             <li>
               <strong className="text-marino">100% gratuito:</strong> la inscripción y las sesiones
               ordinarias no tienen ningún costo.
@@ -67,7 +68,7 @@ export default function InscripcionPage() {
               respeto y neutralidad política.
             </li>
           </ul>
-          <div className="mt-6 rounded-[16px] bg-marino p-5 text-crema">
+          <div className="stepped-corner-sm bg-navy-architectural mt-6 rounded-[18px] p-5 text-crema shadow-[0_14px_34px_rgba(17,34,66,0.18)]">
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-dorado">
               ¿Participas como externo en un MUN?
             </p>
@@ -76,12 +77,12 @@ export default function InscripcionPage() {
               directamente y te entrega tus credenciales de acceso al Modelo.
             </p>
           </div>
-        </aside>
+        </Reveal>
 
-        <section className="lg:col-span-8">
+        <Reveal delay={0.06} className="lg:col-span-8">
           <form
             action={formAction}
-            className="space-y-6 rounded-[20px] border border-marino/12 bg-crema p-6 sm:p-9"
+            className="space-y-6 rounded-[24px] border border-marino/12 bg-crema/95 p-6 shadow-[0_18px_48px_rgba(17,34,66,0.06)] sm:p-9"
           >
             {state.error && (
               <div
@@ -217,11 +218,11 @@ export default function InscripcionPage() {
                 <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
                   Contraseña tentativa para tu cuenta (mínimo 8 caracteres)
                 </label>
-                <Input
+                <PasswordInput
                   name="password"
-                  type="password"
                   minLength={8}
                   required
+                  autoComplete="new-password"
                   placeholder="••••••••••"
                 />
                 {state.fieldErrors?.password && (
@@ -239,7 +240,7 @@ export default function InscripcionPage() {
               </Button>
             </div>
           </form>
-        </section>
+        </Reveal>
       </main>
     </div>
   );

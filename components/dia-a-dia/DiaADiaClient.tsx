@@ -743,8 +743,8 @@ export function DiaADiaClient({
 
   return (
     <div className="space-y-6">
-      {/* Barra superior de acciones y política de enlaces */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-marino p-5 text-crema">
+      {/* Barra superior de acciones y política de enlaces con firma escalonada */}
+      <div className="stepped-corner-sm bg-navy-architectural flex flex-wrap items-center justify-between gap-4 rounded-[22px] p-6 text-crema shadow-[0_18px_46px_rgba(17,34,66,0.2)]">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
             Política de entregas en Día a día

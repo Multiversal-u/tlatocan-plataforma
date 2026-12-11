@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { MotionRoot } from "@/components/motion/MotionPrimitives";
 import "./globals.css";
 
 /**
@@ -43,8 +44,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es-MX" className={montserrat.variable}>
-      <body className="min-h-screen bg-crema text-marino antialiased">
-        {children}
+      <body className="min-h-screen bg-editorial-grid text-marino antialiased">
+        <MotionRoot>{children}</MotionRoot>
       </body>
     </html>
   );

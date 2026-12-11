@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useActionState, useState } from "react";
-import { Button, Input, Select } from "@/components/ui/Primitives";
+import { Button, Input, PasswordInput, Select } from "@/components/ui/Primitives";
 import {
   createExternalUserAction,
   type AdminActionResult,
@@ -29,7 +29,7 @@ export function CreateExternalForm({
   return (
     <form
       action={formAction}
-      className="space-y-5 rounded-[20px] border border-marino/12 bg-crema-elevada p-6"
+      className="glass-cream space-y-5 rounded-[22px] p-6 sm:p-7"
     >
       <div>
         <span className="text-xs font-medium uppercase tracking-[0.12em] text-marino/65">
@@ -80,12 +80,12 @@ export function CreateExternalForm({
           <label className="mb-1 block text-xs font-medium uppercase tracking-[0.06em]">
             Contraseña inicial temporal (entrega directa)
           </label>
-          <Input
+          <PasswordInput
             name="initialPassword"
-            type="text"
             minLength={8}
             required
-            placeholder="Mínimo 8 caracteres (deberá cambiarla al entrar)"
+            autoComplete="new-password"
+            placeholder="Mínimo 8 caracteres (usa el ojito para verificar)"
           />
         </div>
 

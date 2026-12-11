@@ -204,8 +204,8 @@ export function PrecisionStopwatch() {
 
   return (
     <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Superficie principal oscura enfocada en el reloj */}
-      <div className="relative overflow-hidden rounded-[26px] bg-marino p-8 text-crema shadow-[0_24px_60px_rgba(17,34,66,0.22)] sm:p-12 lg:col-span-8">
+      {/* Superficie principal oscura enfocada en el reloj con firma escalonada */}
+      <div className="stepped-corner bg-navy-architectural relative overflow-hidden rounded-[26px] p-8 text-crema shadow-[0_24px_60px_rgba(17,34,66,0.24)] sm:p-12 lg:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dorado">
@@ -290,7 +290,7 @@ export function PrecisionStopwatch() {
 
       {/* Columna lateral editorial de tiempos preestablecidos y personalizado */}
       <aside className="flex flex-col justify-between gap-6 lg:col-span-4">
-        <div className="rounded-[22px] border border-marino/12 bg-crema-elevada p-6">
+        <div className="glass-cream rounded-[22px] p-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
             Accesos rápidos
           </p>
@@ -330,7 +330,7 @@ export function PrecisionStopwatch() {
 
         <form
           onSubmit={applyCustomTime}
-          className="rounded-[22px] border border-marino/12 bg-crema-elevada p-6"
+          className="glass-cream rounded-[22px] p-6"
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
             Tiempo personalizado

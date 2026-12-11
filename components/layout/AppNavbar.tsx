@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TlatocanLogo } from "../brand/TlatocanLogo";
 import { SiteHeader } from "./SiteHeader";
+import { SlidingPill } from "@/components/motion/MotionPrimitives";
 import { getProfileBadgeLabel, type UserProfile } from "@/lib/auth/types";
 import { signOutAction } from "@/app/(auth)/actions";
 
@@ -39,31 +40,40 @@ export function AppNavbar({ profile }: AppNavbarProps) {
         <Link
           href={isExternal ? "/mun" : "/dia-a-dia"}
           aria-label="Club de Debate Tlatocan — inicio"
-          className="flex items-center"
+          className="flex items-center transition-opacity hover:opacity-90"
         >
-          <TlatocanLogo variant="lockup" size="md" priority />
+          <TlatocanLogo variant="lockup" size="sm" priority />
         </Link>
       }
-      center={navItems.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          aria-current={isActive(item.href) ? "page" : undefined}
-          className={`rounded-full px-4 py-2 text-sm transition-colors ${
-            isActive(item.href)
-              ? "bg-crema/10 font-medium text-dorado"
-              : "font-light text-crema/85 hover:text-crema"
-          }`}
-        >
-          {item.label}
-        </Link>
-      ))}
+      center={navItems.map((item) => {
+        const active = isActive(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={`relative rounded-full px-4 py-2 text-sm transition-colors ${
+              active
+                ? "font-medium text-dorado"
+                : "font-light text-crema/85 hover:text-crema"
+            }`}
+          >
+            {active ? (
+              <SlidingPill
+                layoutId="app-navbar-active-pill"
+                className="absolute inset-0 rounded-full border border-crema/12 bg-crema/10"
+              />
+            ) : null}
+            <span className="relative z-10">{item.label}</span>
+          </Link>
+        );
+      })}
       actions={
         profile ? (
           <>
             <span
               title={getProfileBadgeLabel(profile)}
-              className="hidden max-w-[180px] truncate rounded-full border border-crema/15 bg-crema/5 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-dorado sm:inline-block"
+              className="hidden max-w-[175px] truncate rounded-full border border-crema/15 bg-crema/6 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.09em] text-dorado sm:inline-block"
             >
               {getProfileBadgeLabel(profile)}
             </span>
@@ -73,7 +83,7 @@ export function AppNavbar({ profile }: AppNavbarProps) {
             <form action={signOutAction}>
               <button
                 type="submit"
-                className="cursor-pointer rounded-full border border-crema/25 px-3.5 py-1.5 text-xs font-medium text-crema/90 transition-colors hover:bg-crema/10"
+                className="cursor-pointer rounded-full border border-crema/20 bg-crema/5 px-3.5 py-1.5 text-xs font-medium text-crema/90 transition-all hover:bg-crema/15 active:scale-[0.98]"
               >
                 Salir
               </button>
@@ -82,30 +92,31 @@ export function AppNavbar({ profile }: AppNavbarProps) {
         ) : (
           <Link
             href="/login"
-            className="rounded-full bg-dorado px-4 py-2 text-xs font-medium text-marino hover:bg-[#d1ae68]"
+            className="rounded-full bg-dorado px-4 py-2 text-xs font-medium text-marino transition-all hover:bg-[#d1ae68] active:scale-[0.98]"
           >
             Iniciar sesión
           </Link>
         )
       }
       below={
-        <div className="border-t border-crema/10 md:hidden">
-          <div className="mx-auto flex max-w-[1360px] gap-1 overflow-x-auto px-4 py-2 sm:px-8">
-            {navItems.map((item) => (
+        <div className="glass-navy flex gap-1 overflow-x-auto rounded-full px-2.5 py-1.5">
+          {navItems.map((item) => {
+            const active = isActive(item.href);
+            return (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={isActive(item.href) ? "page" : undefined}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs ${
-                  isActive(item.href)
+                aria-current={active ? "page" : undefined}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs transition-colors ${
+                  active
                     ? "bg-dorado font-semibold text-marino"
                     : "text-crema/85 hover:bg-crema/10"
                 }`}
               >
                 {item.label}
               </Link>
-            ))}
-          </div>
+            );
+          })}
         </div>
       }
     />

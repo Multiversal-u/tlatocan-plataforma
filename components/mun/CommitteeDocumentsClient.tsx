@@ -365,7 +365,7 @@ export function CommitteeDocumentsClient({
   return (
     <div className="space-y-8">
       {/* Cabecera independiente del repositorio documental del comité */}
-      <header className="rounded-[24px] bg-marino p-6 text-crema shadow-[0_20px_50px_rgba(17,34,66,0.2)] sm:p-8">
+      <header className="stepped-corner-sm bg-navy-architectural rounded-[24px] p-6 text-crema shadow-[0_20px_50px_rgba(17,34,66,0.2)] sm:p-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -424,7 +424,7 @@ export function CommitteeDocumentsClient({
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Columna izquierda: Carga de PDFs (4 cols) */}
-        <section className="h-fit rounded-[22px] border border-marino/12 bg-crema-elevada p-6 space-y-4 lg:col-span-4">
+        <section className="glass-cream h-fit rounded-[22px] p-6 space-y-4 lg:col-span-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
               {isOperator

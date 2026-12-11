@@ -1,4 +1,5 @@
 import React from "react";
+export { PasswordInput } from "./PasswordInput";
 
 export function Button({
   variant = "primary",

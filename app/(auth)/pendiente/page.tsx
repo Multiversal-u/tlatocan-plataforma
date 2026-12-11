@@ -10,18 +10,18 @@ export default async function PendientePage() {
   const isRejected = profile?.account_level === "rejected";
 
   return (
-    <div className="flex min-h-screen flex-col bg-crema text-marino">
+    <div className="flex min-h-screen flex-col bg-editorial-grid text-marino">
       <SiteHeader
         logo={
           <Link href="/" className="flex items-center">
-            <TlatocanLogo variant="lockup" size="md" priority />
+            <TlatocanLogo variant="lockup" size="sm" priority />
           </Link>
         }
         actions={
           <form action={signOutAction}>
             <button
               type="submit"
-              className="rounded-full border border-crema/25 px-4 py-2 text-xs font-medium text-crema hover:bg-crema/10 cursor-pointer"
+              className="rounded-full border border-crema/25 bg-crema/5 px-4 py-2 text-xs font-medium text-crema transition-colors hover:bg-crema/15 cursor-pointer"
             >
               Cerrar sesión
             </button>
@@ -29,33 +29,35 @@ export default async function PendientePage() {
         }
       />
 
-      <main className="mx-auto flex max-w-[680px] flex-1 flex-col justify-center px-6 py-16">
-        <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">
-          Estado de cuenta
-        </span>
-        <h1 className="mt-3 text-4xl font-extralight text-marino">
-          {isRejected
-            ? "Tu solicitud no fue aprobada"
-            : "Tu solicitud está en revisión"}
-        </h1>
-        <div className="mt-4 h-[2px] w-20 bg-dorado" />
-        <p className="mt-6 text-base font-light leading-relaxed text-marino/85">
-          {isRejected
-            ? "La Mesa Directiva del Club de Debate Tlatocan marcó tu solicitud como no aprobada. Si consideras que se trata de un error, acércate directamente a la Mesa en la FCA."
-            : "Recibimos tus datos correctamente. Por seguridad, el acceso a Día a día, Simulaciones cortas y Modo MUN permanece bloqueado hasta que la Mesa Directiva apruebe tu ingreso."}
-        </p>
+      <main className="mx-auto flex max-w-[680px] flex-1 flex-col justify-center px-6 py-14">
+        <div className="glass-cream rounded-[24px] p-8 sm:p-10">
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">
+            Estado de cuenta
+          </span>
+          <h1 className="mt-3 text-4xl font-extralight text-marino">
+            {isRejected
+              ? "Tu solicitud no fue aprobada"
+              : "Tu solicitud está en revisión"}
+          </h1>
+          <div className="mt-4 h-[2px] w-20 bg-dorado" />
+          <p className="mt-6 text-base font-light leading-relaxed text-marino/85">
+            {isRejected
+              ? "La Mesa Directiva del Club de Debate Tlatocan marcó tu solicitud como no aprobada. Si consideras que se trata de un error, acércate directamente a la Mesa en la FCA."
+              : "Recibimos tus datos correctamente. Por seguridad, el acceso a Día a día, Simulaciones cortas y Modo MUN permanece bloqueado hasta que la Mesa Directiva apruebe tu ingreso."}
+          </p>
 
-        {profile && (
-          <div className="mt-8 rounded-[16px] border border-marino/12 bg-crema-elevada p-5 text-sm">
-            <p className="font-medium text-marino">{profile.full_name}</p>
-            <p className="text-marino/70">{profile.email}</p>
+          {profile && (
+            <div className="mt-8 rounded-[16px] border border-marino/12 bg-crema p-5 text-sm">
+              <p className="font-medium text-marino">{profile.full_name}</p>
+              <p className="text-marino/70">{profile.email}</p>
+            </div>
+          )}
+
+          <div className="mt-8 flex gap-3">
+            <Link href="/">
+              <Button variant="outline">Volver al inicio</Button>
+            </Link>
           </div>
-        )}
-
-        <div className="mt-8 flex gap-3">
-          <Link href="/">
-            <Button variant="outline">Volver al inicio</Button>
-          </Link>
         </div>
       </main>
     </div>

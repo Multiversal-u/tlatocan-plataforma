@@ -63,6 +63,7 @@ import {
   type SessionHistoryRecord,
 } from "./MesaBitacoraStats";
 import { ParliamentaryToolsPanel } from "./ParliamentaryToolsPanel";
+import { SlidingPill } from "@/components/motion/MotionPrimitives";
 import { Button, Input, Select } from "@/components/ui/Primitives";
 
 type MesaTab = "debate" | "votacion" | "bitacora" | "estadisticas" | "config";
@@ -1486,28 +1487,31 @@ export function MesaConsole({
   const observerCount = delegations.filter((d) => d.delegationType === "observer").length;
 
   return (
-    <div className="space-y-6">
-      {/* Barra superior de la Consola de Mesa (5 pestañas estilo MUN Manager + enlace separado a Documentos) */}
-      <header className="rounded-[24px] bg-marino p-5 text-crema shadow-[0_20px_50px_rgba(17,34,66,0.22)] sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-6 pb-24">
+      {/* Barra superior de la Consola de Mesa (5 pestañas estilo MUN Manager + firma escalonada) */}
+      <header className="stepped-corner-sm bg-navy-architectural rounded-[24px] p-5 text-crema shadow-[0_20px_50px_rgba(17,34,66,0.24)] sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 pr-4">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Link href="/mun" className="text-crema/65 hover:text-crema">
                 ← Comités
               </Link>
               <span className="text-crema/30">/</span>
-              <span className="rounded-full border border-dorado/40 bg-dorado/15 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-dorado">
+              <span className="rounded-[8px] bg-dorado px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-marino">
                 {committee.acronym} · {getEngineLabel(committee.engine)}
                 {vetoConfigured ? " · Veto" : ""}
               </span>
-              <span className="text-crema/70">Sesión {currentSessionNumber}</span>
+              <span className="inline-flex items-center gap-1.5 text-crema/75">
+                {sessionStarted ? <span className="live-dot" aria-hidden="true" /> : null}
+                Sesión {currentSessionNumber}
+              </span>
               {activeTopic?.historical_cutoff ? (
                 <span className="rounded-full border border-dorado/35 px-2.5 py-0.5 text-[10px] font-semibold text-dorado">
                   Corte: {activeTopic.historical_cutoff}
                 </span>
               ) : null}
             </div>
-            <h1 className="mt-1.5 text-xl font-light uppercase tracking-[0.05em] text-crema sm:text-2xl">
+            <h1 className="mt-1.5 text-2xl font-extralight tracking-[-0.01em] text-crema sm:text-3xl">
               {committee.name}
             </h1>
           </div>
@@ -1515,21 +1519,21 @@ export function MesaConsole({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/mun/${committee.slug}/documentos`}
-              className="rounded-[12px] border border-crema/25 px-3.5 py-2 text-xs font-medium text-crema hover:bg-crema/10"
+              className="glass-on-navy rounded-[12px] px-3.5 py-2 text-xs font-medium text-crema transition-colors hover:bg-crema/15"
             >
               Documentos del comité ↗
             </Link>
             <Link
               href={`/mun/${committee.slug}/proyeccion`}
               target="_blank"
-              className="rounded-[12px] bg-dorado px-4 py-2 text-xs font-semibold text-marino hover:bg-[#d1ae68]"
+              className="rounded-[12px] bg-dorado px-4 py-2 text-xs font-semibold text-marino transition-colors hover:bg-[#d1ae68]"
             >
               Proyección en vivo ↗
             </Link>
           </div>
         </div>
 
-        {/* 5 Pestañas maestras de MUN Manager */}
+        {/* 5 Pestañas maestras de MUN Manager con indicador deslizante */}
         <nav
           className="mt-5 flex flex-wrap items-center gap-1.5 border-t border-crema/12 pt-4"
           aria-label="Navegación de Mesa"
@@ -1547,13 +1551,19 @@ export function MesaConsole({
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`cursor-pointer rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+              className={`relative cursor-pointer rounded-full px-4 py-2 text-xs font-medium transition-colors ${
                 tab === key
-                  ? "bg-dorado font-semibold text-marino"
+                  ? "font-semibold text-marino"
                   : "text-crema/85 hover:bg-crema/10 hover:text-crema"
               }`}
             >
-              {label}
+              {tab === key ? (
+                <SlidingPill
+                  layoutId="mesa-active-tab-pill"
+                  className="absolute inset-0 rounded-full bg-dorado shadow-[0_6px_16px_rgba(197,160,89,0.28)]"
+                />
+              ) : null}
+              <span className="relative z-10">{label}</span>
             </button>
           ))}
 
@@ -4039,6 +4049,78 @@ export function MesaConsole({
           </div>
         </div>
       ) : null}
+
+      {/* Dock flotante de vidrio marino al pie (plan_tlatocan §1.8 — acciones rápidas de Mesa) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3">
+        <div
+          aria-label="Controles rápidos de Mesa"
+          className="glass-navy pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full px-3.5 py-2 text-xs text-crema"
+        >
+          <div className="flex items-center gap-2 border-r border-crema/15 pr-3">
+            <span
+              className={timerRunning ? "live-dot" : "inline-block h-2 w-2 rounded-full bg-crema/35"}
+              aria-hidden="true"
+            />
+            <span className="max-w-[130px] truncate font-light text-crema/85 hidden sm:inline">
+              {(currentSpeakerEntry
+                ? delegations.find((d) => d.id === currentSpeakerEntry.delegationId)?.name
+                : null) ?? (isUn ? "Sin orador" : "Sin senador")}
+            </span>
+            <span
+              className={`tabular-nums text-sm font-medium ${
+                timerRemainingSec <= 15 && timerRemainingSec > 0
+                  ? "text-ladrillo-suave"
+                  : "text-dorado"
+              }`}
+            >
+              {formatClock(timerRemainingSec)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleSpeakerTimer}
+            className="cursor-pointer rounded-full bg-dorado px-3.5 py-1.5 text-xs font-semibold text-marino transition-all hover:bg-[#d1ae68] active:scale-[0.98]"
+          >
+            {timerRunning ? "Pausar" : "Iniciar"}
+          </button>
+
+          <button
+            type="button"
+            onClick={advanceToNextSpeaker}
+            className="cursor-pointer rounded-full border border-crema/20 bg-crema/8 px-3 py-1.5 text-xs font-medium text-crema transition-colors hover:bg-crema/18"
+          >
+            Siguiente ⏭
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTab("debate");
+              setProtocolDrawer("puntos");
+            }}
+            className="hidden cursor-pointer rounded-full border border-crema/20 px-3 py-1.5 text-xs font-light text-crema/90 transition-colors hover:bg-crema/15 sm:inline-flex"
+          >
+            {isUn ? "Puntos / Sanciones" : "Mociones / Desafuero"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab("votacion")}
+            className="hidden cursor-pointer rounded-full border border-crema/20 px-3 py-1.5 text-xs font-light text-crema/90 transition-colors hover:bg-crema/15 md:inline-flex"
+          >
+            Votación
+          </button>
+
+          <Link
+            href={`/mun/${committee.slug}/proyeccion`}
+            target="_blank"
+            className="rounded-full border border-dorado/45 bg-dorado/15 px-3 py-1.5 text-xs font-medium text-dorado transition-colors hover:bg-dorado/25"
+          >
+            Proyección ↗
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

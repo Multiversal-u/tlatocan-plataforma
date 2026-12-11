@@ -38,21 +38,22 @@
   --duration-fast: 180ms;
 }
 
-/* Superficie translúcida oscura (estilo vidrio esmerilado de alta precisión) */
+/* Superficie translúcida oscura (cápsula de navegación y dock estilo vidrio esmerilado Apple) */
 .glass-navy {
-  background-color: rgba(17, 34, 66, 0.82);
-  border: 1px solid rgba(247, 245, 240, 0.14);
+  background-color: rgba(17, 34, 66, 0.78);
+  border: 1px solid rgba(247, 245, 240, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 10px 28px rgba(17, 34, 66, 0.26);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(197, 160, 89, 0.12),
+    0 12px 32px rgba(17, 34, 66, 0.28);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
 }
 
-/* Barra superior a todo el ancho con vidrio esmerilado marino translúcido */
+/* Barra superior a todo el ancho (alias heredado) */
 .glass-header-navy {
   background-color: rgba(17, 34, 66, 0.78);
-  border-bottom: 1px solid rgba(197, 160, 89, 0.28);
+  border-bottom: 1px solid rgba(197, 160, 89, 0.24);
   box-shadow:
     inset 0 -1px 0 rgba(247, 245, 240, 0.08),
     0 10px 28px rgba(17, 34, 66, 0.16);
@@ -60,24 +61,48 @@
   -webkit-backdrop-filter: blur(20px) saturate(150%);
 }
 
-/* Superficie translúcida sobre fondo marino (paneles de consola / proyección) */
+/* Superficie translúcida sobre fondo marino (paneles de consola / proyección / hero escalera) */
 .glass-on-navy {
-  background-color: rgba(247, 245, 240, 0.06);
-  border: 1px solid rgba(247, 245, 240, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  background-color: rgba(247, 245, 240, 0.065);
+  border: 1px solid rgba(247, 245, 240, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 8px 24px rgba(8, 17, 34, 0.18);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
-/* Superficie translúcida clara sobre patrón editorial */
+/* Superficie translúcida clara sobre trama editorial crema */
 .glass-cream {
-  background-color: rgba(255, 255, 255, 0.58);
+  background-color: rgba(255, 255, 255, 0.64);
   border: 1px solid rgba(17, 34, 66, 0.11);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 6px 20px rgba(17, 34, 66, 0.07);
-  backdrop-filter: blur(14px) saturate(130%);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 8px 26px rgba(17, 34, 66, 0.06);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+}
+
+/* Trama arquitectónica editorial sobre crema (da profundidad real detrás del vidrio) */
+.bg-editorial-grid {
+  background-color: #f7f5f0;
+  background-image:
+    radial-gradient(circle at 82% 8%, rgba(197, 160, 89, 0.11) 0%, transparent 44%),
+    radial-gradient(circle at 12% 38%, rgba(17, 34, 66, 0.04) 0%, transparent 38%),
+    linear-gradient(to right, rgba(17, 34, 66, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 34, 66, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 72px 72px, 72px 72px;
+}
+
+/* Profundidad arquitectónica sobre marino institucional (para paneles clave y proyección) */
+.bg-navy-architectural {
+  background-color: #112242;
+  background-image:
+    radial-gradient(circle at 86% 14%, rgba(197, 160, 89, 0.13) 0%, transparent 42%),
+    radial-gradient(circle at 10% 88%, rgba(247, 245, 240, 0.05) 0%, transparent 40%),
+    linear-gradient(to right, rgba(247, 245, 240, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(247, 245, 240, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
 }
 
 /* Fallback opaco para accesibilidad o navegadores sin backdrop-filter */
@@ -113,7 +138,7 @@
   }
 }
 
-/* Motivo gráfico: esquina escalonada (inspirada en la pirámide del isotipo) */
+/* Motivo gráfico: esquina escalonada (firma piramidal de Tlatocan — 3 peldaños) */
 .stepped-corner {
   clip-path: polygon(
     0 0,
@@ -127,6 +152,43 @@
     100% 100%,
     0 100%
   );
+}
+
+/* Variante compacta de esquina escalonada (2 peldaños para encabezados y tarjetas estructurales) */
+.stepped-corner-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 24px) 0,
+    calc(100% - 24px) 12px,
+    calc(100% - 12px) 12px,
+    calc(100% - 12px) 24px,
+    100% 24px,
+    100% 100%,
+    0 100%
+  );
+}
+
+/* Pulso sutil dorado para sesiones en curso / vista de proyección */
+@keyframes tlatocan-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(197, 160, 89, 0.55);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+    box-shadow: 0 0 0 6px rgba(197, 160, 89, 0);
+  }
+}
+
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #c5a059;
+  animation: tlatocan-pulse 2.2s var(--ease-spring) infinite;
 }
 
 .tabular-nums {
