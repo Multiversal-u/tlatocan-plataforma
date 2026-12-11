@@ -88,6 +88,8 @@ export interface CommitteeLivePayload {
     quorumRequired: number;
     hasQuorum: boolean;
     qualifiedTwoThirds: number;
+    qualifiedLabel?: "2/3" | "3/4";
+    simpleRequired?: number | null;
     absoluteHalfPlusOne: number;
   };
   activeCaucus: {
@@ -97,9 +99,20 @@ export interface CommitteeLivePayload {
     remainingSec: number;
     extended: boolean;
   } | null;
+  activeMotionInterrupt?: {
+    label: string;
+    proposer: string;
+    note?: string;
+  } | null;
+  activeIllustration?: {
+    title: string;
+    presenter: string;
+    imageUrl?: string;
+  } | null;
   activeVote: {
     title: string;
     mode: "economic" | "nominal";
+    isEconomicHandRaise?: boolean;
     roundNo: 1 | 2 | 3;
     majorityLabel: string;
     votesFor: number;
@@ -131,6 +144,30 @@ export const DOC_CATEGORY_LABELS: Record<MunDocCategory, string> = {
   resolution: "Resolución oficial",
   other: "Documento PDF",
 };
+
+export const PARLIAMENTARY_DOC_CATEGORY_LABELS: Record<MunDocCategory, string> = {
+  handbook: "Handbook general",
+  committee_guide: "Iniciativa / Carpeta base",
+  protocol: "Protocolo Parlamentario",
+  position_paper: "Posicionamiento / Iniciativa",
+  working_paper: "Punto de Acuerdo",
+  draft_resolution: "Carpeta de Investigación / Propuesta",
+  resolution: "Dictamen oficial",
+  other: "Documento PDF",
+};
+
+export function getDocCategoryLabel(
+  category: MunDocCategory,
+  engine: ProtocolEngine = "un"
+): string {
+  return engine === "plenary"
+    ? PARLIAMENTARY_DOC_CATEGORY_LABELS[category] ?? "Documento PDF"
+    : DOC_CATEGORY_LABELS[category] ?? "Documento PDF";
+}
+
+export function getEngineLabel(engine: ProtocolEngine): string {
+  return engine === "un" ? "Protocolo ONU" : "Protocolo Parlamentario";
+}
 
 export const DEMO_COMMITTEES: CommitteeDTO[] = [
   {
@@ -214,22 +251,22 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
     ],
   },
   {
-    id: "demo-diputados",
-    slug: "camara-de-diputados",
-    name: "Cámara de Diputados del H. Congreso de la Unión",
-    acronym: "DIPUTADOS",
+    id: "demo-senado",
+    slug: "camara-de-senadores",
+    name: "Cámara de Senadores · Parlamento Nacional",
+    acronym: "SENADO",
     description:
-      "Simulación legislativa bajo Protocolo Plenario / Parlamentario (APEMUN) con Debate Formal, Debate Simple, Comité de Escritura, Round Robin tras crisis, Notas Diplomáticas y votación económica o nominal.",
+      "Simulación legislativa bajo Protocolo Parlamentario: presentación de iniciativas por partido, rondas a favor/en contra, réplicas y contrarréplicas, mociones que pueden interrumpir en cualquier momento, desafuero por mayoría calificada (3/4) y votación económica con dictamen.",
     engine: "plenary",
     status: "active",
     config: { veto_enabled: false, established_total: 10 },
     topics: [
       {
-        id: "t-dip-1",
+        id: "t-sen-1",
         position: 1,
-        title: "Reforma integral para la digitalización fiscal de MiPyMEs y simplificación administrativa",
+        title: "Iniciativa de reforma integral para la digitalización fiscal de MiPyMEs y simplificación administrativa",
         description:
-          "Dictamen en discusión sobre incentivos contables, cumplimiento electrónico y protección de datos empresariales.",
+          "Discusión legislativa en el Senado sobre incentivos contables, cumplimiento electrónico y protección de datos empresariales.",
         historical_cutoff: null,
         is_current: true,
       },
@@ -241,16 +278,16 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
       { id: "st-7", full_name: "Paola Domínguez Vera", staff_role: "moderator" },
     ],
     delegations: [
-      { id: "dip-1", name: "Dip. Aguascalientes (Comisión de Hacienda)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-2", name: "Dip. Baja California (Comisión de Economía)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-3", name: "Dip. Ciudad de México (Distrito 23)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-4", name: "Dip. Estado de México (Distrito 14)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-5", name: "Dip. Jalisco (Comisión de Ciencia y Tecnología)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-6", name: "Dip. Nuevo León (Comisión de Presupuesto)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-7", name: "Dip. Oaxaca (Comisión de Desarrollo Social)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-8", name: "Dip. Puebla (Comisión de Puntos Constitucionales)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-9", name: "Dip. Veracruz (Comisión de Comercio Exterior)", delegationType: "member", standing: "active", awardIneligible: false },
-      { id: "dip-10", name: "Dip. Yucatán (Comisión de Transparencia)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-1", name: "Sen. Aguascalientes (Bancada A)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-2", name: "Sen. Baja California (Bancada B)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-3", name: "Sen. Ciudad de México (Bancada A)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-4", name: "Sen. Estado de México (Bancada C)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-5", name: "Sen. Jalisco (Bancada B)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-6", name: "Sen. Nuevo León (Bancada C)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-7", name: "Sen. Oaxaca (Bancada A)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-8", name: "Sen. Puebla (Bancada B)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-9", name: "Sen. Veracruz (Bancada C)", delegationType: "member", standing: "active", awardIneligible: false },
+      { id: "sen-10", name: "Sen. Yucatán (Bancada A)", delegationType: "member", standing: "active", awardIneligible: false },
     ],
     documents: [
       {
@@ -258,28 +295,28 @@ export const DEMO_COMMITTEES: CommitteeDTO[] = [
         committee_id: null,
         scope: "general",
         category: "handbook",
-        title: "Handbook General · Tlatocan MUN FCA UNAM",
+        title: "Handbook General · Tlatocan FCA UNAM",
         file_name: "Handbook-General-Tlatocan.pdf",
         size_bytes: 2_450_000,
         created_at: "2026-09-01T12:00:00Z",
       },
       {
         id: "doc-5",
-        committee_id: "demo-diputados",
+        committee_id: "demo-senado",
         scope: "committee",
         category: "protocol",
-        title: "Protocolo Plenario / Parlamentario · Tlatocan",
-        file_name: "Protocolo-Plenario-Tlatocan.pdf",
+        title: "Protocolo de un Parlamento · Reglas de Procedimiento",
+        file_name: "Protocolo-Parlamentario-Tlatocan.pdf",
         size_bytes: 1_420_000,
         created_at: "2026-09-03T12:00:00Z",
       },
       {
         id: "doc-6",
-        committee_id: "demo-diputados",
+        committee_id: "demo-senado",
         scope: "committee",
         category: "committee_guide",
-        title: "Dictamen Base · Digitalización Fiscal para MiPyMEs",
-        file_name: "Dictamen-Base-Diputados.pdf",
+        title: "Iniciativa Base · Digitalización Fiscal para MiPyMEs",
+        file_name: "Iniciativa-Base-Senado.pdf",
         size_bytes: 2_010_000,
         created_at: "2026-09-06T12:00:00Z",
       },

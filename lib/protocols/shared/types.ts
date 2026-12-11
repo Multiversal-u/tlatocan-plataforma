@@ -14,7 +14,14 @@ export type MajorityKind = "simple" | "qualified" | "absolute";
 
 export type VoteMode = "economic" | "nominal";
 
-export type VoteSubjectType = "motion" | "amendment" | "resolution" | "other";
+export type VoteSubjectType =
+  | "motion"
+  | "amendment"
+  | "resolution"
+  | "initiative"
+  | "point_of_agreement"
+  | "desafuero"
+  | "other";
 
 export type BallotChoice = "for" | "against" | "abstain" | "pass";
 
@@ -53,6 +60,7 @@ export interface SpeakerEntryRecord {
   delegationId: string;
   position: number;
   status: "queued" | "speaking" | "done" | "removed";
+  stance?: "favor" | "contra" | "general";
 }
 
 export interface QuorumMetrics {
@@ -64,7 +72,13 @@ export interface QuorumMetrics {
   quorumRequired: number;
   hasQuorum: boolean;
   missingForQuorum: number;
+  /** En ONU: 2/3 de presentes con voto. En Parlamentario: 3/4 partes del quórum/pleno. */
   qualifiedTwoThirds: number;
+  /** En Parlamentario: 3/4 partes explícito. En ONU: coincide con 2/3 para compatibilidad. */
+  qualifiedRequired: number;
+  qualifiedLabel: "2/3" | "3/4";
+  /** En Parlamentario: Mayoría Simple = 50% + 1. En ONU: A favor > En contra (null). */
+  simpleRequired: number | null;
   absoluteHalfPlusOne: number;
 }
 

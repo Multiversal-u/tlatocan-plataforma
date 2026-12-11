@@ -25,7 +25,7 @@ const DEMO_MEMBERS: MemberAttendanceRow[] = [
 
 const DEMO_SESSIONS: AttendanceSessionDTO[] = [
   { id: "att-2", session_date: "2026-09-18", title: "Sesión 02 · Resoluciones ONU" },
-  { id: "att-1", session_date: "2026-09-11", title: "Sesión 01 · Protocolo Plenario" },
+  { id: "att-1", session_date: "2026-09-11", title: "Sesión 01 · Protocolo Parlamentario" },
 ];
 
 const DEMO_RECORDS: Record<string, Record<string, ClubAttendanceStatus>> = {

@@ -130,7 +130,7 @@ export default async function AdminCommitteeDetailPage({
             {committee.name} ({committee.acronym})
           </h2>
           <p className="text-xs text-marino/70">
-            Motor: {committee.engine === "un" ? "Protocolo ONU" : "Protocolo Plenario"}
+            Motor: {committee.engine === "un" ? "Protocolo ONU" : "Protocolo Parlamentario"}
             {committee.vetoEnabled ? " · Derecho a veto habilitado" : ""}
           </p>
         </div>
@@ -180,7 +180,11 @@ export default async function AdminCommitteeDetailPage({
             </Select>
             <div className="grid grid-cols-2 gap-3">
               <Select name="kind" defaultValue="delegate">
-                <option value="delegate">Delegado (1 por delegación)</option>
+                <option value="delegate">
+                  {committee.engine === "plenary"
+                    ? "Senador / Legislador (1 por curul)"
+                    : "Delegado (1 por delegación)"}
+                </option>
                 <option value="staff">Mesa de Comité</option>
               </Select>
               <Select name="staffRole" defaultValue="president">
@@ -191,7 +195,14 @@ export default async function AdminCommitteeDetailPage({
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input name="delegationName" placeholder="Delegación / País (si es delegado)" />
+              <Input
+                name="delegationName"
+                placeholder={
+                  committee.engine === "plenary"
+                    ? "Senador/a y Partido (si es legislador)"
+                    : "Delegación / País (si es delegado)"
+                }
+              />
               <Select name="delegationType" defaultValue="member">
                 <option value="member">Miembro regular</option>
                 <option value="observer">Observador</option>

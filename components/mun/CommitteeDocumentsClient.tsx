@@ -3,7 +3,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  DOC_CATEGORY_LABELS,
+  getDocCategoryLabel,
   type CommitteeDTO,
   type MunDocCategory,
   type MunDocumentDTO,
@@ -300,7 +300,7 @@ export function CommitteeDocumentsClient({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-marino px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
-              {DOC_CATEGORY_LABELS[doc.category] ?? "Documento PDF"}
+              {getDocCategoryLabel(doc.category, committee.engine)}
             </span>
             {doc.scope === "general" ? (
               <span className="rounded-full border border-marino/20 px-2 py-0.5 text-[10px] uppercase text-marino/70">
@@ -427,12 +427,21 @@ export function CommitteeDocumentsClient({
         <section className="h-fit rounded-[22px] border border-marino/12 bg-crema-elevada p-6 space-y-4 lg:col-span-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
-              {isOperator ? "Compartir con delegados" : "Entrega de delegación"} · PDF máx. 20 MB
+              {isOperator
+                ? committee.engine === "plenary"
+                  ? "Compartir con senadores"
+                  : "Compartir con delegados"
+                : committee.engine === "plenary"
+                  ? "Entrega de senador / bancada"
+                  : "Entrega de delegación"}{" "}
+              · PDF máx. 20 MB
             </p>
             <h2 className="mt-1 text-lg font-medium text-marino">
               {isOperator
                 ? "Publicar documento oficial"
-                : "Subir hoja de postura o proyecto"}
+                : committee.engine === "plenary"
+                  ? "Subir iniciativa, posicionamiento o carpeta"
+                  : "Subir hoja de postura o proyecto"}
             </h2>
           </div>
 
@@ -445,8 +454,12 @@ export function CommitteeDocumentsClient({
                 name="title"
                 placeholder={
                   isOperator
-                    ? "Ej. Guía de Estudio · Tópico A"
-                    : "Ej. Hoja de Postura — Tu delegación"
+                    ? committee.engine === "plenary"
+                      ? "Ej. Iniciativa Base · Reforma Fiscal"
+                      : "Ej. Guía de Estudio · Tópico A"
+                    : committee.engine === "plenary"
+                      ? "Ej. Carpeta de Investigación / Iniciativa — Senador"
+                      : "Ej. Hoja de Postura — Tu delegación"
                 }
                 required
                 disabled={!canUpload || uploading}
@@ -463,16 +476,35 @@ export function CommitteeDocumentsClient({
                 disabled={!canUpload || uploading}
               >
                 {isOperator ? (
+                  committee.engine === "plenary" ? (
+                    <>
+                      <option value="committee_guide">Iniciativa / Carpeta base</option>
+                      <option value="protocol">Protocolo Parlamentario</option>
+                      <option value="working_paper">Punto de Acuerdo</option>
+                      <option value="draft_resolution">Propuesta / Carpeta de Investigación</option>
+                      <option value="resolution">Dictamen Oficial</option>
+                      <option value="other">Otro material PDF</option>
+                      {isClubAdmin ? (
+                        <option value="handbook">Handbook General (todos los comités)</option>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <option value="committee_guide">Guía del Comité</option>
+                      <option value="protocol">Protocolo Oficial</option>
+                      <option value="working_paper">Hoja de Trabajo</option>
+                      <option value="draft_resolution">Anteproyecto / Proyecto de Resolución</option>
+                      <option value="resolution">Resolución Oficial Aprobada</option>
+                      <option value="other">Otro material PDF</option>
+                      {isClubAdmin ? (
+                        <option value="handbook">Handbook General (todos los comités)</option>
+                      ) : null}
+                    </>
+                  )
+                ) : committee.engine === "plenary" ? (
                   <>
-                    <option value="committee_guide">Guía del Comité</option>
-                    <option value="protocol">Protocolo Oficial</option>
-                    <option value="working_paper">Hoja de Trabajo</option>
-                    <option value="draft_resolution">Anteproyecto / Proyecto de Resolución</option>
-                    <option value="resolution">Resolución Oficial Aprobada</option>
-                    <option value="other">Otro material PDF</option>
-                    {isClubAdmin ? (
-                      <option value="handbook">Handbook General (todos los comités)</option>
-                    ) : null}
+                    <option value="position_paper">Posicionamiento / Iniciativa</option>
+                    <option value="draft_resolution">Carpeta de Investigación / Punto de Acuerdo</option>
                   </>
                 ) : (
                   <>
@@ -530,10 +562,16 @@ export function CommitteeDocumentsClient({
           <section className="space-y-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
-                {isOperator ? "Recibidas de delegaciones" : "Tus entregas privadas para la Mesa"}
+                {isOperator
+                  ? committee.engine === "plenary"
+                    ? "Recibidas de senadores y bancadas (incluye Carpetas de Investigación)"
+                    : "Recibidas de delegaciones"
+                  : "Tus entregas privadas para la Mesa"}
               </p>
               <h2 className="mt-0.5 text-xl font-light uppercase tracking-[0.04em] text-marino">
-                Hojas de postura y proyectos ({delegateDeliveries.length})
+                {committee.engine === "plenary"
+                  ? `Iniciativas, posicionamientos y carpetas (${delegateDeliveries.length})`
+                  : `Hojas de postura y proyectos (${delegateDeliveries.length})`}
               </h2>
             </div>
             <div className="divide-y divide-marino/10 overflow-hidden rounded-[20px] border border-marino/12 bg-crema-elevada">

@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  DOC_CATEGORY_LABELS,
   STAFF_ROLE_LABELS,
   getBroadcastChannelName,
+  getDocCategoryLabel,
+  getEngineLabel,
   type CommitteeDTO,
   type CommitteeLivePayload,
   type MunDocumentDTO,
@@ -109,7 +110,7 @@ export function DelegateView({
               </Link>
               <span className="text-crema/30">/</span>
               <span className="rounded-full border border-dorado/40 bg-dorado/15 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-dorado">
-                {committee.engine === "un" ? "Protocolo ONU" : "Protocolo Plenario"}
+                {getEngineLabel(committee.engine)}
                 {committee.config.veto_enabled ? " · Derecho a Veto" : ""}
               </span>
             </div>
@@ -268,7 +269,7 @@ export function DelegateView({
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-marino px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-dorado">
-                          {DOC_CATEGORY_LABELS[doc.category] ?? "Documento PDF"}
+                          {getDocCategoryLabel(doc.category, committee.engine)}
                         </span>
                         {doc.visibility === "staff_only" ? (
                           <span className="rounded-full border border-ladrillo/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
@@ -334,7 +335,9 @@ export function DelegateView({
                     </span>
                   </div>
                   <div className="rounded-[12px] border border-crema/10 p-3">
-                    <span className="block text-crema/60">Calificada 2/3</span>
+                    <span className="block text-crema/60">
+                      Calificada ({committee.engine === "plenary" ? "3/4" : "2/3"})
+                    </span>
                     <span className="tabular-nums text-lg font-medium text-dorado">
                       {liveState.quorum.qualifiedTwoThirds}
                     </span>

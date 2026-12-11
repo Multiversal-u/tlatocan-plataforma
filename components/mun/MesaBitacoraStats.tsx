@@ -55,6 +55,7 @@ export function MesaBitacoraPanel({
   const [subTab, setSubTab] = useState<string>(String(currentSessionNumber));
   const [sortKey, setSortKey] = useState<SortKey>("total");
   const [sortDesc, setSortDesc] = useState<boolean>(true);
+  const isParl = engine === "plenary";
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -217,7 +218,7 @@ export function MesaBitacoraPanel({
                 <th className="px-4 py-3">#</th>
                 <th className="px-4 py-3">
                   <button type="button" onClick={() => toggleSort("name")} className="cursor-pointer">
-                    Delegación{sortArrow("name")}
+                    {isParl ? "Senador / Bancada" : "Delegación"}{sortArrow("name")}
                   </button>
                 </th>
                 <th className="px-3 py-3 text-center">Asist.</th>
@@ -228,12 +229,12 @@ export function MesaBitacoraPanel({
                 </th>
                 <th className="px-3 py-3 text-center">
                   <button type="button" onClick={() => toggleSort("sl")} className="cursor-pointer">
-                    L. Oradores{sortArrow("sl")}
+                    {isParl ? "Iniciativa / Rondas" : "L. Oradores"}{sortArrow("sl")}
                   </button>
                 </th>
                 <th className="px-3 py-3 text-center">
                   <button type="button" onClick={() => toggleSort("mc")} className="cursor-pointer">
-                    Mano Alzada{sortArrow("mc")}
+                    {isParl ? "Réplicas" : "Mano Alzada"}{sortArrow("mc")}
                   </button>
                 </th>
                 <th className="px-3 py-3 text-center">
@@ -243,7 +244,7 @@ export function MesaBitacoraPanel({
                 </th>
                 <th className="px-3 py-3 text-center">
                   <button type="button" onClick={() => toggleSort("c")} className="cursor-pointer">
-                    Comentarios{sortArrow("c")}
+                    {isParl ? "Mociones / Alus." : "Comentarios"}{sortArrow("c")}
                   </button>
                 </th>
                 <th className="px-3 py-3 text-center">
@@ -297,7 +298,7 @@ export function MesaBitacoraPanel({
                 <th className="px-4 py-3">#</th>
                 <th className="px-4 py-3">
                   <button type="button" onClick={() => toggleSort("name")} className="cursor-pointer">
-                    Delegación{sortArrow("name")}
+                    {isParl ? "Senador / Bancada" : "Delegación"}{sortArrow("name")}
                   </button>
                 </th>
                 <th className="px-3 py-3">
@@ -312,12 +313,12 @@ export function MesaBitacoraPanel({
                 </th>
                 <th className="px-3 py-3 text-center">
                   <button type="button" onClick={() => toggleSort("sl")} className="cursor-pointer">
-                    L. Oradores{sortArrow("sl")}
+                    {isParl ? "Iniciativa / Rondas" : "L. Oradores"}{sortArrow("sl")}
                   </button>
                 </th>
                 <th className="px-3 py-3 text-center">
                   <button type="button" onClick={() => toggleSort("mc")} className="cursor-pointer">
-                    Mano Alzada{sortArrow("mc")}
+                    {isParl ? "Réplicas" : "Mano Alzada"}{sortArrow("mc")}
                   </button>
                 </th>
                 <th className="px-3 py-3 text-center">
@@ -327,7 +328,7 @@ export function MesaBitacoraPanel({
                 </th>
                 <th className="px-3 py-3 text-center">
                   <button type="button" onClick={() => toggleSort("c")} className="cursor-pointer">
-                    Comentarios{sortArrow("c")}
+                    {isParl ? "Mociones / Alus." : "Comentarios"}{sortArrow("c")}
                   </button>
                 </th>
               </tr>
@@ -390,14 +391,17 @@ export function MesaBitacoraPanel({
 }
 
 export function MesaEstadisticasPanel({
+  engine = "un",
   delegations,
   sessions,
   currentSessionNumber,
 }: {
+  engine?: ProtocolEngine;
   delegations: DelegationRecord[];
   sessions: SessionHistoryRecord[];
   currentSessionNumber: number;
 }) {
+  const isParl = engine === "plenary";
   const perSessionTotals = useMemo(
     () =>
       sessions.map((s) => {
@@ -464,10 +468,10 @@ export function MesaEstadisticasPanel({
     data: { total: number; sl: number; mc: number; q: number; c: number }
   ) => {
     const items = [
-      { label: "Lista de Oradores", val: data.sl, color: "bg-marino" },
-      { label: "Mano Alzada / Caucus", val: data.mc, color: "bg-dorado" },
-      { label: "Preguntas / Extraord.", val: data.q, color: "bg-marino/55" },
-      { label: "Comentarios", val: data.c, color: "bg-marino/30" },
+      { label: isParl ? "Iniciativa y Rondas" : "Lista de Oradores", val: data.sl, color: "bg-marino" },
+      { label: isParl ? "Réplicas y Contrarréplicas" : "Mano Alzada / Caucus", val: data.mc, color: "bg-dorado" },
+      { label: isParl ? "Preguntas Parlamentarias" : "Preguntas / Extraord.", val: data.q, color: "bg-marino/55" },
+      { label: isParl ? "Mociones / Alusiones" : "Comentarios", val: data.c, color: "bg-marino/30" },
     ];
     return (
       <div className="rounded-[20px] border border-marino/12 bg-crema-elevada p-6 space-y-4">
@@ -540,9 +544,11 @@ export function MesaEstadisticasPanel({
           )}
         </div>
 
-        {/* Acumulado por delegación */}
+        {/* Acumulado por delegación / senador */}
         <div className="rounded-[20px] border border-marino/12 bg-crema-elevada p-6 space-y-4">
-          <h3 className="text-base font-medium text-marino">Acumulado por Delegación</h3>
+          <h3 className="text-base font-medium text-marino">
+            {isParl ? "Acumulado por Senador" : "Acumulado por Delegación"}
+          </h3>
           <div className="max-h-56 space-y-2.5 overflow-y-auto pr-1">
             {delegationRanking.map((r) => {
               const pct = r.total > 0 ? Math.max(6, Math.round((r.total / maxDelTotal) * 100)) : 0;

@@ -46,7 +46,7 @@ export function CreateCommitteeForm() {
           <Input
             name="name"
             required
-            placeholder="Ej. Consejo de Seguridad / Cámara de Diputados"
+            placeholder="Ej. Consejo de Seguridad / Cámara de Senadores"
           />
         </div>
 
@@ -79,7 +79,7 @@ export function CreateCommitteeForm() {
             onChange={(e) => setEngine(e.target.value as "un" | "plenary")}
           >
             <option value="un">Protocolo ONU</option>
-            <option value="plenary">Protocolo Plenario / Cámara de Diputados</option>
+            <option value="plenary">Protocolo Parlamentario (Senado / Parlamento)</option>
           </Select>
         </div>
 

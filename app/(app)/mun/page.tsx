@@ -6,7 +6,7 @@ import { listAccessibleCommittees } from "@/lib/mun/queries";
 import { SupabaseNotice } from "@/components/ui/Primitives";
 
 export const metadata = {
-  title: "Modo MUN y Plenario · Club de Debate Tlatocan",
+  title: "Modo MUN y Parlamentario · Club de Debate Tlatocan",
 };
 
 export default async function MunCommitteesPage() {
@@ -22,7 +22,7 @@ export default async function MunCommitteesPage() {
             Módulo 3 · Arquitectura multi-comité aislada
           </p>
           <h1 className="mt-1 text-3xl font-light uppercase tracking-[0.06em] text-marino sm:text-4xl">
-            Modo MUN y Plenario
+            Modo MUN y Parlamentario
           </h1>
         </div>
         <p className="max-w-md text-sm font-normal text-marino/75">
@@ -32,7 +32,7 @@ export default async function MunCommitteesPage() {
       </header>
 
       {!configured ? (
-        <SupabaseNotice context="Vista previa multi-comité con dos instancias simultáneas independientes: Consejo de Seguridad (Protocolo ONU con veto habilitado) y Cámara de Diputados (Protocolo Plenario). Abre la Consola Mesa y la Proyección en dos pestañas para probar la sincronización en vivo." />
+        <SupabaseNotice context="Vista previa multi-comité con dos instancias simultáneas independientes: Consejo de Seguridad (Protocolo ONU con veto habilitado) y Cámara de Senadores (Protocolo Parlamentario). Abre la Consola Mesa y la Proyección en dos pestañas para probar la sincronización en vivo." />
       ) : null}
 
       {committees.length === 0 ? (
@@ -56,7 +56,7 @@ export default async function MunCommitteesPage() {
               <div className="bg-marino p-6 text-crema">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-2 rounded-full border border-dorado/40 bg-dorado/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-dorado">
-                    {committee.engine === "un" ? "Protocolo ONU" : "Protocolo Plenario"}
+                    {committee.engine === "un" ? "Protocolo ONU" : "Protocolo Parlamentario"}
                     {committee.vetoEnabled ? " · Con Veto" : ""}
                   </span>
                   <span className="text-xs font-medium uppercase tracking-[0.12em] text-crema/70">

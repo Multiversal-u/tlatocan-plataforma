@@ -26,10 +26,10 @@ const DEMO_COMMITTEES: CommitteeItem[] = [
     config: { veto_enabled: true, established_total: 10 },
   },
   {
-    id: "demo-diputados",
-    slug: "camara-de-diputados",
-    name: "Cámara de Diputados del H. Congreso de la Unión",
-    acronym: "DIPUTADOS",
+    id: "demo-senado",
+    slug: "camara-de-senadores",
+    name: "Cámara de Senadores · Parlamento Nacional",
+    acronym: "SENADO",
     engine: "plenary",
     status: "active",
     config: { veto_enabled: false, established_total: 10 },
@@ -57,7 +57,7 @@ export default async function AdminComitesPage() {
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       {!configured && (
         <div className="lg:col-span-12">
-          <SupabaseNotice context="Vista previa con dos comités de muestra (ONU con veto + Plenario Cámara de Diputados). Al conectar Supabase podrás crear tantos comités simultáneos como necesite el club." />
+          <SupabaseNotice context="Vista previa con dos comités de muestra (ONU con veto + Parlamento Cámara de Senadores). Al conectar Supabase podrás crear tantos comités simultáneos como necesite el club." />
         </div>
       )}
 
@@ -81,7 +81,7 @@ export default async function AdminComitesPage() {
                   {c.acronym}
                 </span>
                 <span className="rounded-md border border-marino/20 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.06em] text-marino">
-                  {c.engine === "un" ? "Protocolo ONU" : "Protocolo Plenario"}
+                  {c.engine === "un" ? "Protocolo ONU" : "Protocolo Parlamentario"}
                 </span>
                 {c.config?.veto_enabled && (
                   <span className="rounded-md bg-dorado px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-marino">

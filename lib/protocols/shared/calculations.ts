@@ -22,11 +22,19 @@ export function halfPlusOne(base: number): number {
 }
 
 /**
- * 2/3 redondeado hacia arriba (ej. de 15 -> 10, de 12 -> 8, de 10 -> 7)
+ * 2/3 redondeado hacia arriba (Protocolo ONU: ej. de 15 -> 10, de 12 -> 8, de 10 -> 7)
  */
 export function twoThirds(base: number): number {
   if (base <= 0) return 0;
   return Math.ceil((2 * base) / 3);
+}
+
+/**
+ * 3/4 redondeado hacia arriba (Protocolo Parlamentario: ej. de 12 -> 9, de 10 -> 8, de 15 -> 12)
+ */
+export function threeQuarters(base: number): number {
+  if (base <= 0) return 0;
+  return Math.ceil((3 * base) / 4);
 }
 
 /**
@@ -43,9 +51,16 @@ export function sortDelegationsAlphabetically<T extends Pick<DelegationRecord, "
 }
 
 /**
- * Calcula quórum y umbrales de mayorías para ambos motores.
- * - ONU: base de calificada/absoluta = presentes con derecho a voto (miembros y veto, no observadores).
- * - Plenario: calificada = 2/3 del comité; absoluta = 50%+1 del total establecido del comité.
+ * Calcula quórum y umbrales de mayorías para ambos motores:
+ * - Protocolo ONU ('un'):
+ *   - Quórum: 50% + 1
+ *   - Simple: A favor > En contra (sin abstenciones)
+ *   - Calificada: 2/3 de presentes con derecho a voto
+ *   - Absoluta: 50% + 1 de presentes con derecho a voto
+ * - Protocolo Parlamentario ('plenary'):
+ *   - Quórum: 50% + 1 del total establecido / senadores activos
+ *   - Mayoría Simple: 50% + 1 de presentes con voto (o quórum presente)
+ *   - Mayoría Calificada (obligatoria en Desafuero): 3/4 partes
  */
 export function computeQuorumAndMajorities(params: {
   engine: ProtocolEngine;
@@ -83,11 +98,28 @@ export function computeQuorumAndMajorities(params: {
   const hasQuorum = quorumBase > 0 && presentTotal >= quorumRequired;
   const missingForQuorum = Math.max(0, quorumRequired - presentTotal);
 
-  const qualifiedBase =
-    engine === "plenary" ? quorumBase : presentVoting;
-  const absoluteBase =
-    engine === "plenary" ? quorumBase : presentVoting;
+  if (engine === "plenary") {
+    const votingBase = presentVoting > 0 ? presentVoting : presentTotal > 0 ? presentTotal : quorumBase;
+    const simpleReq = halfPlusOne(votingBase);
+    const qualifiedReq = threeQuarters(votingBase);
+    return {
+      totalDelegations,
+      presentTotal,
+      presentVoting,
+      presentOnly,
+      absent,
+      quorumRequired,
+      hasQuorum,
+      missingForQuorum,
+      qualifiedTwoThirds: qualifiedReq,
+      qualifiedRequired: qualifiedReq,
+      qualifiedLabel: "3/4",
+      simpleRequired: simpleReq,
+      absoluteHalfPlusOne: halfPlusOne(quorumBase),
+    };
+  }
 
+  const unQualified = twoThirds(presentVoting);
   return {
     totalDelegations,
     presentTotal,
@@ -97,15 +129,18 @@ export function computeQuorumAndMajorities(params: {
     quorumRequired,
     hasQuorum,
     missingForQuorum,
-    qualifiedTwoThirds: twoThirds(qualifiedBase),
-    absoluteHalfPlusOne: halfPlusOne(absoluteBase),
+    qualifiedTwoThirds: unQualified,
+    qualifiedRequired: unQualified,
+    qualifiedLabel: "2/3",
+    simpleRequired: null,
+    absoluteHalfPlusOne: halfPlusOne(presentVoting),
   };
 }
 
 /**
- * Determina qué delegaciones pueden votar un asunto dado.
- * - Observadores votan mociones de procedimiento, NO documentos oficiales ni Ronda 3.
- * - Expulsados o fuera de sesión nunca votan.
+ * Determina qué delegaciones/senadores pueden votar un asunto dado.
+ * - Observadores votan mociones de procedimiento, NO documentos oficiales, iniciativas, desafueros ni Ronda 3.
+ * - Expulsados / desaforados o fuera de sesión nunca votan.
  */
 export function getEligibleVoters(params: {
   delegations: DelegationRecord[];
@@ -115,7 +150,12 @@ export function getEligibleVoters(params: {
 }): DelegationRecord[] {
   const { delegations, attendance, subjectType, roundNo = 1 } = params;
   const statusMap = new Map(attendance.map((a) => [a.delegationId, a.status]));
-  const isOfficialDocument = subjectType === "resolution" || subjectType === "amendment";
+  const isOfficialDocument =
+    subjectType === "resolution" ||
+    subjectType === "amendment" ||
+    subjectType === "initiative" ||
+    subjectType === "point_of_agreement" ||
+    subjectType === "desafuero";
 
   const eligible = delegations.filter((d) => {
     if (d.standing === "expelled" || d.standing === "out_of_session") return false;
@@ -136,9 +176,9 @@ export function getEligibleVoters(params: {
 }
 
 /**
- * Valida la captura de un voto según ronda y protocolo.
+ * Valida la captura de un voto nominal según ronda y protocolo.
  * - ONU (p. 10): derecho a explicación solo en Ronda 1 (A favor / En contra).
- * - Plenario (APEMUN Art. 1.10): derecho a explicación en Ronda 1 y Ronda 2 (A favor / En contra).
+ * - Parlamentario: votación generalmente económica (A favor / En contra); en nominal permite A favor / En contra.
  * - Ronda 3: únicamente A favor o En contra (sin abstenciones ni pasar).
  */
 export function validateBallot(params: {
@@ -156,15 +196,14 @@ export function validateBallot(params: {
     };
   }
 
-  const explanationAllowed =
-    engine === "plenary" ? roundNo === 1 || roundNo === 2 : roundNo === 1;
+  const explanationAllowed = roundNo === 1;
 
   if (explanationRight && !explanationAllowed) {
     return {
       valid: false,
       reason:
         engine === "plenary"
-          ? "En Plenario el derecho a explicación solo se habilita en la primera y segunda ronda."
+          ? "El derecho a explicación solo se habilita en la primera ronda."
           : "En Protocolo ONU el derecho a explicación solo se habilita en la primera ronda.",
     };
   }
@@ -180,11 +219,17 @@ export function validateBallot(params: {
 }
 
 /**
- * Evalúa una votación aplicando las reglas acordadas por Tlatocan:
- * - Mayoría Simple (ONU y Plenario): A favor > En contra (sin contar abstenciones ni total de asistentes).
- * - Mayoría Calificada (2/3) y Absoluta (50%+1): las abstenciones SÍ cuentan en la base.
- * - Veto: solo si vetoEnabled === true (Consejo de Seguridad) y se vota documento/resolución (no mociones).
- * - Unanimidad en 1ª ronda (Plenario): aprobación automática si todos los elegibles votan A favor.
+ * Evalúa una votación según el protocolo del comité:
+ * - Protocolo ONU ('un'):
+ *   - Simple: A favor > En contra (sin abstenciones ni total de asistentes).
+ *   - Calificada: 2/3 de elegibles (abstenciones cuentan en la base).
+ *   - Absoluta: 50% + 1 de elegibles (abstenciones cuentan en la base).
+ *   - Veto: solo si vetoEnabled === true y se vota resolución/enmienda (no mociones).
+ * - Protocolo Parlamentario ('plenary'):
+ *   - Desafuero (Juicio de Procedencia): exige SIEMPRE Mayoría Calificada (3/4 partes).
+ *   - Mayoría Simple: 50% + 1 de los legisladores presentes elegibles.
+ *   - Mayoría Calificada: 3/4 partes de los legisladores presentes elegibles.
+ *   - Mayoría Absoluta: 50% + 1 del total establecido del pleno.
  */
 export function evaluateVote(params: {
   engine: ProtocolEngine;
@@ -242,41 +287,40 @@ export function evaluateVote(params: {
   const eligibleCount = eligibleDelegations.length;
   const vetoed = vetoedBy.length > 0;
 
-  // Regla Plenario: aprobación automática si hay unanimidad a favor en 1ª ronda
-  const autoApprovedUnanimous =
-    engine === "plenary" &&
-    roundNo === 1 &&
-    subjectType === "resolution" &&
-    eligibleCount > 0 &&
-    votesFor === eligibleCount &&
-    votesAgainst === 0 &&
-    votesAbstain === 0;
+  // En Protocolo Parlamentario el Desafuero exige obligatoriamente Mayoría Calificada (3/4)
+  const effectiveMajority: MajorityKind =
+    engine === "plenary" && subjectType === "desafuero" ? "qualified" : majorityKind;
 
   let thresholdRequired: number | null = null;
   let passed = false;
 
-  if (autoApprovedUnanimous) {
-    passed = true;
-  } else if (majorityKind === "simple") {
-    // Simple: A favor rebasa En contra sin considerar total de asistentes ni abstenciones
-    thresholdRequired = null;
-    passed = votesFor > votesAgainst;
-  } else if (majorityKind === "qualified") {
-    // Calificada (2/3): las abstenciones sí cuentan dentro de la base
-    const base =
-      engine === "plenary"
-        ? totalCommitteeDelegations ?? establishedTotal ?? eligibleCount
-        : eligibleCount;
-    thresholdRequired = twoThirds(base);
-    passed = base > 0 && votesFor >= thresholdRequired;
+  if (engine === "plenary") {
+    const base = eligibleCount > 0 ? eligibleCount : totalCommitteeDelegations ?? establishedTotal ?? 0;
+    if (effectiveMajority === "qualified") {
+      // Calificada Parlamentaria = 3/4 partes
+      thresholdRequired = threeQuarters(base);
+      passed = base > 0 && votesFor >= thresholdRequired;
+    } else if (effectiveMajority === "absolute") {
+      const absBase = establishedTotal ?? totalCommitteeDelegations ?? base;
+      thresholdRequired = halfPlusOne(absBase);
+      passed = absBase > 0 && votesFor >= thresholdRequired;
+    } else {
+      // Simple Parlamentaria = 50% + 1
+      thresholdRequired = halfPlusOne(base);
+      passed = base > 0 && votesFor >= thresholdRequired;
+    }
   } else {
-    // Absoluta (50%+1): las abstenciones sí cuentan dentro de la base
-    const base =
-      engine === "plenary"
-        ? establishedTotal ?? totalCommitteeDelegations ?? eligibleCount
-        : eligibleCount;
-    thresholdRequired = halfPlusOne(base);
-    passed = base > 0 && votesFor >= thresholdRequired;
+    // Protocolo ONU
+    if (effectiveMajority === "simple") {
+      thresholdRequired = null;
+      passed = votesFor > votesAgainst;
+    } else if (effectiveMajority === "qualified") {
+      thresholdRequired = twoThirds(eligibleCount);
+      passed = eligibleCount > 0 && votesFor >= thresholdRequired;
+    } else {
+      thresholdRequired = halfPlusOne(eligibleCount);
+      passed = eligibleCount > 0 && votesFor >= thresholdRequired;
+    }
   }
 
   const result: "approved" | "rejected" | "vetoed" = vetoed
@@ -294,12 +338,12 @@ export function evaluateVote(params: {
     votesAgainst,
     votesAbstain,
     eligibleCount,
-    majorityKind,
+    majorityKind: effectiveMajority,
     thresholdRequired,
     passed: result === "approved",
     vetoed,
     vetoedBy,
-    autoApprovedUnanimous,
+    autoApprovedUnanimous: false,
     abstentionsExceededHalf,
     result,
   };
@@ -344,7 +388,7 @@ export function computeNominalQueue(params: {
 }
 
 /**
- * Calcula estado de sanciones por comité para una delegación.
+ * Calcula estado de sanciones por comité/parlamento para una representación.
  */
 export function evaluateDelegationSanctions(params: {
   engine: ProtocolEngine;
@@ -363,7 +407,6 @@ export function evaluateDelegationSanctions(params: {
   ).length;
   const autoAlreadyRecorded = sanctions.filter((s) => s.autoGenerated).length;
 
-  // Si aún no se insertó la fila automática en memoria (cálculo en cliente), derivarla en Plenario
   const expectedAuto = engine === "plenary" ? Math.floor(warningCalls / 3) : 0;
   const extraAuto = Math.max(0, expectedAuto - autoAlreadyRecorded);
   const admonitions = explicitAdmonitions + extraAuto;
@@ -374,19 +417,19 @@ export function evaluateDelegationSanctions(params: {
       admonitions,
       standing: "expelled",
       awardIneligible: true,
-      summary: "3ª amonestación: expulsión del comité",
+      summary:
+        engine === "plenary"
+          ? "3ª amonestación: separación del foro"
+          : "3ª amonestación: expulsión del comité",
     };
   }
   if (admonitions === 2) {
     return {
       warningCalls,
       admonitions,
-      standing: engine === "plenary" ? "observer_temp" : "out_of_session",
+      standing: "out_of_session",
       awardIneligible: true,
-      summary:
-        engine === "plenary"
-          ? "2ª amonestación: pasa a observador durante una sesión"
-          : "2ª amonestación: fuera de sesión",
+      summary: "2ª amonestación: fuera de sesión",
     };
   }
   if (admonitions === 1) {
@@ -412,7 +455,7 @@ export function evaluateDelegationSanctions(params: {
 }
 
 /**
- * Valida que no se dupliquen delegaciones activas en la Lista de Oradores.
+ * Valida que no se dupliquen delegaciones/senadores activos en la Lista de Oradores.
  */
 export function canAddSpeaker(
   entries: SpeakerEntryRecord[],
@@ -426,7 +469,7 @@ export function canAddSpeaker(
   if (exists) {
     return {
       allowed: false,
-      reason: "Esta delegación ya se encuentra activa en la lista de oradores.",
+      reason: "Esta representación ya se encuentra activa en la lista de oradores.",
     };
   }
   return { allowed: true };

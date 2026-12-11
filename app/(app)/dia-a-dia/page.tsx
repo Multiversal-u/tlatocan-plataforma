@@ -115,17 +115,17 @@ const DEMO_SESSIONS: LearningSessionDTO[] = [
   },
   {
     id: "demo-session-1",
-    title: "Fundamentos del Protocolo Plenario y técnica legislativa",
+    title: "Fundamentos del Protocolo Parlamentario y técnica legislativa",
     session_date: "2026-09-11",
     description:
-      "Estructura de la Mesa Directiva en Cámara de Diputados, mociones de debate formal/simple y lógica de mayorías simple, calificada y absoluta.",
+      "Estructura de la Mesa Directiva en Cámara de Senadores, etapas del parlamento, 13 mociones, desafuero con carpeta previa y mayorías (50% + 1 y 3/4).",
     published: true,
     materials: [
       {
         id: "mat-3",
         session_id: "demo-session-1",
         title: "Carpeta de lecturas introductorias · FCA UNAM",
-        url: "https://drive.google.com/drive/folders/demo-tlatocan-plenario",
+        url: "https://drive.google.com/drive/folders/demo-tlatocan-parlamentario",
         kind: "drive",
       },
     ],

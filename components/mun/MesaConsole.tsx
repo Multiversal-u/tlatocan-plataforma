@@ -35,18 +35,18 @@ import {
   validateUnCaucus,
 } from "@/lib/protocols/un/engine";
 import {
-  PLENARY_DEFAULTS,
-  PLENARY_POINTS,
-  PLENARY_RESOLUTION_STAGES,
-  PLENARY_RIGHTS,
-  validatePlenaryDebate,
-  validateRoundRobin,
+  PARLIAMENTARY_DEFAULTS,
+  PARLIAMENTARY_PHASES,
+  type DesafueroDossier,
+  type ParliamentaryMotionDef,
+  type ParliamentaryPhaseKey,
 } from "@/lib/protocols/plenary/engine";
 import {
   MAX_COMMITTEE_TOPICS,
   STAFF_ROLE_LABELS,
   buildDefaultAttendance,
   getBroadcastChannelName,
+  getEngineLabel,
   type CommitteeDTO,
   type CommitteeLivePayload,
   type CommitteeTopicDTO,
@@ -62,6 +62,7 @@ import {
   type BitacoraEventItem,
   type SessionHistoryRecord,
 } from "./MesaBitacoraStats";
+import { ParliamentaryToolsPanel } from "./ParliamentaryToolsPanel";
 import { Button, Input, Select } from "@/components/ui/Primitives";
 
 type MesaTab = "debate" | "votacion" | "bitacora" | "estadisticas" | "config";
@@ -85,21 +86,8 @@ interface EvidenceChallengeItem {
   status: "pending" | "verified" | "sanctioned";
 }
 
-interface PlenaryAmendmentItem {
-  id: string;
-  from: string;
-  text: string;
-  decision: "pending" | "accepted" | "rejected";
-}
-
 interface ActiveCaucusState {
-  kind:
-    | "moderated"
-    | "unmoderated"
-    | "general_debate"
-    | "formal_debate"
-    | "simple_debate"
-    | "round_robin";
+  kind: "moderated" | "unmoderated" | "general_debate";
   label: string;
   topic: string;
   initialMinutes: number;
@@ -115,6 +103,9 @@ interface ActiveCaucusState {
 interface VoteRoundSnapshot {
   roundNo: 1 | 2 | 3;
   definitive: boolean;
+  economicHandRaise?: boolean;
+  titleSnapshot?: string;
+  majoritySnapshot?: string;
   yes: string[];
   no: string[];
   abstain: string[];
@@ -176,9 +167,36 @@ export function MesaConsole({
 
   const [electronicDevicesAuthorized, setElectronicDevicesAuthorized] = useState<boolean>(false);
   const [phaseLabel, setPhaseLabel] = useState<string>(
-    "Pase de lista inicial · Esperando quórum"
+    isUn
+      ? "Pase de lista inicial · Esperando quórum"
+      : "1. Inicio de la sesión · Juramento e Himno Nacional"
   );
   const [alert, setAlert] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+
+  // Estado exclusivo del Protocolo Parlamentario (GP Azul)
+  const [parlPhase, setParlPhase] = useState<ParliamentaryPhaseKey>("opening");
+  const [oathDone, setOathDone] = useState<boolean>(false);
+  const [anthemDone, setAnthemDone] = useState<boolean>(false);
+  const [speakerStance, setSpeakerStance] = useState<"general" | "favor" | "contra">("general");
+  const [activeMotionInterrupt, setActiveMotionInterrupt] = useState<{
+    label: string;
+    proposer: string;
+    note?: string;
+  } | null>(null);
+  const [activeIllustration, setActiveIllustration] = useState<{
+    title: string;
+    presenter: string;
+    imageUrl?: string;
+  } | null>(null);
+  const [dossiers, setDossiers] = useState<DesafueroDossier[]>([]);
+  const [activeDesafueroDossierId, setActiveDesafueroDossierId] = useState<string | null>(null);
+  const [desaforadoIds, setDesaforadoIds] = useState<string[]>([]);
+  const [quickParlLabel, setQuickParlLabel] = useState<string>("");
+  const [quickParlLastResult, setQuickParlLastResult] = useState<{
+    title: string;
+    passed: boolean;
+    majorityLabel: string;
+  } | null>(null);
 
   // Tópicos A, B, C (hasta 3 por comité, editables por la Mesa)
   const [topics, setTopics] = useState<CommitteeTopicDTO[]>(committee.topics);
@@ -198,6 +216,9 @@ export function MesaConsole({
 
   const delegations: DelegationRecord[] = useMemo(() => {
     return sortDelegationsAlphabetically(committee.delegations).map((d) => {
+      if (desaforadoIds.includes(d.id)) {
+        return { ...d, standing: "expelled", awardIneligible: true };
+      }
       const delSanctions = sanctions.filter((s) => s.delegationId === d.id);
       if (delSanctions.length === 0) return d;
       const evalRes = evaluateDelegationSanctions({
@@ -210,7 +231,7 @@ export function MesaConsole({
         awardIneligible: d.awardIneligible || evalRes.awardIneligible,
       };
     });
-  }, [committee.delegations, committee.engine, sanctions]);
+  }, [committee.delegations, committee.engine, sanctions, desaforadoIds]);
 
   const delegationById = useMemo(
     () => new Map(delegations.map((d) => [d.id, d])),
@@ -242,7 +263,7 @@ export function MesaConsole({
       sessionNumber: 1,
       at: new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }),
       category: "Sesión",
-      text: `Consola inicializada para ${committee.name} (${isUn ? "Protocolo ONU" : "Protocolo Plenario"}).`,
+      text: `Consola inicializada para ${committee.name} (${getEngineLabel(committee.engine)}).`,
     },
   ]);
 
@@ -320,37 +341,31 @@ export function MesaConsole({
 
   // Reloj monotónico del Orador
   const [timerDurationSec, setTimerDurationSec] = useState<number>(
-    isUn ? UN_DEFAULTS.speakerLimitSeconds : PLENARY_DEFAULTS.roundRobinMaxSeconds
+    isUn ? UN_DEFAULTS.speakerLimitSeconds : PARLIAMENTARY_DEFAULTS.firstRoundSeconds
   );
   const [timerRemainingSec, setTimerRemainingSec] = useState<number>(
-    isUn ? UN_DEFAULTS.speakerLimitSeconds : PLENARY_DEFAULTS.roundRobinMaxSeconds
+    isUn ? UN_DEFAULTS.speakerLimitSeconds : PARLIAMENTARY_DEFAULTS.firstRoundSeconds
   );
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
   const endTsRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
 
-  // Modo de Debate / Caucus activo (con su propio reloj monotónico)
+  // Modo de Debate / Caucus activo (ONU — con su propio reloj monotónico)
   const [activeCaucus, setActiveCaucus] = useState<ActiveCaucusState | null>(null);
-  const [caucusMinutesInput, setCaucusMinutesInput] = useState<number>(isUn ? 10 : 15);
+  const [caucusMinutesInput, setCaucusMinutesInput] = useState<number>(10);
   const [caucusTopicInput, setCaucusTopicInput] = useState<string>("");
-  const [caucusProposerId, setCaucusProposerId] = useState<string>(delegations[0]?.id ?? "");
-  const [caucusSeconderId, setCaucusSeconderId] = useState<string>(delegations[1]?.id ?? "");
   const [caucusExtensionInput, setCaucusExtensionInput] = useState<number>(5);
-  const [roundRobinSecInput, setRoundRobinSecInput] = useState<number>(60);
-  const [roundRobinOrder, setRoundRobinOrder] = useState<"alphabetical" | "clockwise">(
-    "alphabetical"
-  );
   const [mcRegisterId, setMcRegisterId] = useState<string>(delegations[0]?.id ?? "");
   const caucusEndTsRef = useRef<number | null>(null);
   const caucusRafRef = useRef<number | null>(null);
 
-  // Votación rápida en la pestaña Debate (exacto como MUN Manager líneas 578–625)
+  // Votación rápida en la pestaña Debate
   const [quickYes, setQuickYes] = useState<number>(0);
   const [quickNo, setQuickNo] = useState<number>(0);
   const [quickAbs, setQuickAbs] = useState<number>(0);
   const [quickMajority, setQuickMajority] = useState<MajorityKind>("simple");
 
-  // Protocolo complementario (Evidencia ONU, Notas Diplomáticas, Comité de Escritura, Flujo Resolutivo)
+  // Protocolo complementario (Evidencia ONU, Notas, Flujo Resolutivo ONU)
   const [evidenceTargetId, setEvidenceTargetId] = useState<string>(delegations[0]?.id ?? "");
   const [evidenceClaim, setEvidenceClaim] = useState<string>("");
   const [evidenceChallenges, setEvidenceChallenges] = useState<EvidenceChallengeItem[]>([]);
@@ -358,12 +373,6 @@ export function MesaConsole({
   const [noteFromId, setNoteFromId] = useState<string>(delegations[0]?.id ?? "");
   const [noteToId, setNoteToId] = useState<string>("MESA");
   const [noteSummary, setNoteSummary] = useState<string>("");
-  const [writingCommitteeIds, setWritingCommitteeIds] = useState<string[]>([]);
-  const [plenaryDocStage, setPlenaryDocStage] =
-    useState<(typeof PLENARY_RESOLUTION_STAGES)[number]["key"]>("working_paper");
-  const [plenaryAmendments, setPlenaryAmendments] = useState<PlenaryAmendmentItem[]>([]);
-  const [plenaryAmendFrom, setPlenaryAmendFrom] = useState<string>(delegations[0]?.id ?? "");
-  const [plenaryAmendText, setPlenaryAmendText] = useState<string>("");
   const [resolutions, setResolutions] = useState<ResolutionTrackerItem[]>([
     {
       id: "res-1",
@@ -377,19 +386,21 @@ export function MesaConsole({
   ]);
 
   // =========================================================================
-  // PESTAÑA VOTACIÓN (exacta estructura 5/7 de MUN Manager con rondas apiladas)
+  // PESTAÑA VOTACIÓN (ONU nominal 3 rondas / Parlamentario económica mano alzada o nominal)
   // =========================================================================
   const [voteTitle, setVoteTitle] = useState<string>(
-    isUn ? "Anteproyecto de Resolución 1.1" : "Proyecto de Resolución del Comité"
+    isUn ? "Anteproyecto de Resolución 1.1" : "Iniciativa en discusión ante el Pleno"
   );
-  const [voteSubject, setVoteSubject] = useState<VoteSubjectType>("resolution");
-  const [voteMode, setVoteMode] = useState<VoteMode>("nominal");
-  const [voteMajority, setVoteMajority] = useState<MajorityKind>("qualified");
+  const [voteSubject, setVoteSubject] = useState<VoteSubjectType>(
+    isUn ? "resolution" : "initiative"
+  );
+  const [voteMode, setVoteMode] = useState<VoteMode>(isUn ? "nominal" : "economic");
+  const [voteMajority, setVoteMajority] = useState<MajorityKind>(isUn ? "qualified" : "simple");
   const [voteRound, setVoteRound] = useState<1 | 2 | 3>(1);
-  const [voteDefinitive, setVoteDefinitive] = useState<boolean>(false);
-  const [permitirDae, setPermitirDae] = useState<boolean>(true);
-  const [permitirAbs, setPermitirAbs] = useState<boolean>(true);
-  const [permitirPass, setPermitirPass] = useState<boolean>(true);
+  const [voteDefinitive, setVoteDefinitive] = useState<boolean>(!isUn);
+  const [permitirDae, setPermitirDae] = useState<boolean>(isUn);
+  const [permitirAbs, setPermitirAbs] = useState<boolean>(isUn);
+  const [permitirPass, setPermitirPass] = useState<boolean>(isUn);
   const [voteVetoEnabled, setVoteVetoEnabled] = useState<boolean>(vetoConfigured);
   const [voteOpen, setVoteOpen] = useState<boolean>(false);
   const [ballots, setBallots] = useState<BallotRecord[]>([]);
@@ -397,9 +408,6 @@ export function MesaConsole({
   const [passedOrder, setPassedOrder] = useState<string[]>([]);
   const [daeChecked, setDaeChecked] = useState<boolean>(false);
   const [voteRoundsHistory, setVoteRoundsHistory] = useState<VoteRoundSnapshot[]>([]);
-  const [econFor, setEconFor] = useState<number>(0);
-  const [econAgainst, setEconAgainst] = useState<number>(0);
-  const [econAbstain, setEconAbstain] = useState<number>(0);
 
   // Orador actual y cola
   const currentSpeakerEntry = useMemo(
@@ -436,38 +444,16 @@ export function MesaConsole({
     [eligibleVoters, ballots, passedOrder]
   );
 
-  const explanationAllowedInRound =
-    permitirDae && (isUn ? voteRound === 1 : voteRound === 1 || voteRound === 2);
+  const explanationAllowedInRound = permitirDae && voteRound === 1;
+
+  const effectiveVoteMajority: MajorityKind =
+    !isUn && voteSubject === "desafuero" ? "qualified" : voteMajority;
 
   const liveVoteEval = useMemo(() => {
-    if (voteMode === "economic") {
-      const synthBallots: BallotRecord[] = [];
-      let idx = 0;
-      for (let i = 0; i < econFor && idx < eligibleVoters.length; i += 1, idx += 1) {
-        synthBallots.push({ delegationId: eligibleVoters[idx].id, choice: "for" });
-      }
-      for (let i = 0; i < econAgainst && idx < eligibleVoters.length; i += 1, idx += 1) {
-        synthBallots.push({ delegationId: eligibleVoters[idx].id, choice: "against" });
-      }
-      for (let i = 0; i < econAbstain && idx < eligibleVoters.length; i += 1, idx += 1) {
-        synthBallots.push({ delegationId: eligibleVoters[idx].id, choice: "abstain" });
-      }
-      return evaluateVote({
-        engine: committee.engine,
-        subjectType: voteSubject,
-        majorityKind: voteMajority,
-        roundNo: voteRound,
-        eligibleDelegations: eligibleVoters,
-        ballots: synthBallots,
-        vetoEnabled: false,
-        establishedTotal: committee.config.established_total || delegations.length,
-        totalCommitteeDelegations: delegations.length,
-      });
-    }
     return evaluateVote({
       engine: committee.engine,
       subjectType: voteSubject,
-      majorityKind: voteMajority,
+      majorityKind: effectiveVoteMajority,
       roundNo: voteRound,
       eligibleDelegations: eligibleVoters,
       ballots,
@@ -476,15 +462,11 @@ export function MesaConsole({
       totalCommitteeDelegations: delegations.length,
     });
   }, [
-    voteMode,
-    econFor,
-    econAgainst,
-    econAbstain,
     eligibleVoters,
     committee.engine,
     committee.config.established_total,
     voteSubject,
-    voteMajority,
+    effectiveVoteMajority,
     voteRound,
     ballots,
     voteVetoEnabled,
@@ -631,16 +613,37 @@ export function MesaConsole({
       ? delegationById.get(currentSpeakerEntry.delegationId)
       : null;
 
-    const majorityLabels: Record<MajorityKind, string> = {
-      simple: "Mayoría Simple",
-      qualified: "Mayoría Calificada (2/3)",
-      absolute: "Mayoría Absoluta (50%+1)",
-    };
+    const majorityLabels: Record<MajorityKind, string> = isUn
+      ? {
+          simple: "Mayoría Simple",
+          qualified: "Mayoría Calificada (2/3)",
+          absolute: "Mayoría Absoluta (50%+1)",
+        }
+      : {
+          simple: "Mayoría Simple (50%+1)",
+          qualified: "Mayoría Calificada (3/4)",
+          absolute: "Mayoría Absoluta (50%+1)",
+        };
 
     const showCaucusClock = Boolean(activeCaucus && !activeCaucus.unlimited);
     const displayDuration = showCaucusClock ? activeCaucus!.durationSec : timerDurationSec;
     const displayRemaining = showCaucusClock ? activeCaucus!.remainingSec : timerRemainingSec;
     const displayRunning = showCaucusClock ? activeCaucus!.running : timerRunning;
+
+    const speakerBadge = !activeCaucus
+      ? !isUn && currentSpeakerEntry?.stance === "favor"
+        ? "Postura: A favor"
+        : !isUn && currentSpeakerEntry?.stance === "contra"
+          ? "Postura: En contra"
+          : currentDel?.delegationType === "veto"
+            ? "Miembro con Veto"
+            : currentDel?.delegationType === "observer"
+              ? "Observador"
+              : null
+      : null;
+
+    const isEconomicHandRaise =
+      voteMode === "economic" && (voteOpen || Boolean(latestRound?.economicHandRaise));
 
     return {
       committeeSlug: committee.slug,
@@ -658,18 +661,19 @@ export function MesaConsole({
           ? delegationById.get(activeCaucus.mcList[0])?.name ?? activeCaucus.label
           : activeCaucus.label
         : currentDel?.name ?? null,
-      currentSpeakerBadge:
-        !activeCaucus && currentDel?.delegationType === "veto"
-          ? "Miembro con Veto"
-          : !activeCaucus && currentDel?.delegationType === "observer"
-            ? "Observador"
-            : null,
+      currentSpeakerBadge: speakerBadge,
       timerDurationSec: displayDuration,
       timerRemainingSec: displayRemaining,
       timerRunning: displayRunning,
       timerUrgent: displayRemaining > 0 && displayRemaining <= 15,
       upcomingSpeakers: queuedSpeakers
-        .map((q) => delegationById.get(q.delegationId)?.name)
+        .map((q) => {
+          const nm = delegationById.get(q.delegationId)?.name;
+          if (!nm) return null;
+          if (!isUn && q.stance === "favor") return `${nm} (A favor)`;
+          if (!isUn && q.stance === "contra") return `${nm} (En contra)`;
+          return nm;
+        })
         .filter((n): n is string => Boolean(n)),
       quorum: {
         presentTotal: quorum.presentTotal,
@@ -677,6 +681,8 @@ export function MesaConsole({
         quorumRequired: quorum.quorumRequired,
         hasQuorum: quorum.hasQuorum,
         qualifiedTwoThirds: quorum.qualifiedTwoThirds,
+        qualifiedLabel: quorum.qualifiedLabel,
+        simpleRequired: quorum.simpleRequired,
         absoluteHalfPlusOne: quorum.absoluteHalfPlusOne,
       },
       activeCaucus: activeCaucus
@@ -688,13 +694,18 @@ export function MesaConsole({
             extended: activeCaucus.extended,
           }
         : null,
+      activeMotionInterrupt,
+      activeIllustration,
       activeVote:
         voteOpen || latestRound
           ? {
-              title: voteTitle,
+              title: voteOpen ? voteTitle : latestRound?.titleSnapshot ?? voteTitle,
               mode: voteMode,
+              isEconomicHandRaise,
               roundNo: voteOpen ? voteRound : latestRound!.roundNo,
-              majorityLabel: majorityLabels[voteMajority],
+              majorityLabel: voteOpen
+                ? majorityLabels[effectiveVoteMajority]
+                : latestRound?.majoritySnapshot ?? majorityLabels[effectiveVoteMajority],
               votesFor: voteOpen ? liveVoteEval.votesFor : latestRound!.yes.length,
               votesAgainst: voteOpen ? liveVoteEval.votesAgainst : latestRound!.no.length,
               votesAbstain: voteOpen ? liveVoteEval.votesAbstain : latestRound!.abstain.length,
@@ -713,6 +724,7 @@ export function MesaConsole({
       updatedAt: new Date().toISOString(),
     };
   }, [
+    isUn,
     committee.slug,
     committee.name,
     committee.acronym,
@@ -724,6 +736,8 @@ export function MesaConsole({
     activeTopic?.historical_cutoff,
     phaseLabel,
     activeCaucus,
+    activeMotionInterrupt,
+    activeIllustration,
     currentSpeakerEntry,
     delegationById,
     timerDurationSec,
@@ -736,7 +750,7 @@ export function MesaConsole({
     voteTitle,
     voteMode,
     voteRound,
-    voteMajority,
+    effectiveVoteMajority,
     liveVoteEval,
     nominalQueue.current?.name,
   ]);
@@ -789,10 +803,16 @@ export function MesaConsole({
     setPassingRollCall(false);
     setSessionStarted(true);
     setSessionStatus("open");
-    setPhaseLabel(isUn ? "Lista de Oradores · Protocolo ONU" : "Debate en Pleno · Plenario");
+    if (!isUn) {
+      setParlPhase("initiative_presentation");
+      setPhaseLabel("2. Presentación de la iniciativa");
+      resetSpeakerTimer(PARLIAMENTARY_DEFAULTS.initiativePresentationSeconds);
+    } else {
+      setPhaseLabel("Lista de Oradores · Protocolo ONU");
+    }
     logEvent(
       "Sesión",
-      `Sesión ${currentSessionNumber} iniciada con todas las delegaciones activas presentes.`
+      `Sesión ${currentSessionNumber} iniciada con ${isUn ? "todas las delegaciones" : "todos los senadores"} presentes.${!isUn && oathDone && anthemDone ? " (Juramento e Himno Nacional realizados)." : ""}`
     );
   };
 
@@ -804,7 +824,13 @@ export function MesaConsole({
     setPassingRollCall(false);
     setSessionStarted(true);
     setSessionStatus("open");
-    setPhaseLabel(isUn ? "Lista de Oradores · Protocolo ONU" : "Debate en Pleno · Plenario");
+    if (!isUn) {
+      setParlPhase("initiative_presentation");
+      setPhaseLabel("2. Presentación de la iniciativa");
+      resetSpeakerTimer(PARLIAMENTARY_DEFAULTS.initiativePresentationSeconds);
+    } else {
+      setPhaseLabel("Lista de Oradores · Protocolo ONU");
+    }
     logEvent(
       "Sesión",
       `Sesión ${currentSessionNumber} inaugurada oficialmente con quórum (${quorum.presentTotal}/${quorum.quorumRequired}).`
@@ -848,17 +874,26 @@ export function MesaConsole({
   // =========================================================================
   // ORADORES Y POST-DISCURSO
   // =========================================================================
-  const addSpeakerToQueue = (delegationId: string) => {
+  const addSpeakerToQueue = (
+    delegationId: string,
+    overrideStance?: "general" | "favor" | "contra"
+  ) => {
     const check = canAddSpeaker(speakerEntries, delegationId);
     if (!check.allowed) {
-      setAlert({ type: "error", text: check.reason ?? "Delegación duplicada." });
+      setAlert({ type: "error", text: check.reason ?? "Representación duplicada." });
       return;
     }
     const del = delegationById.get(delegationId);
     if (!del || del.standing === "expelled" || del.standing === "out_of_session") {
-      setAlert({ type: "error", text: "Esta delegación no puede intervenir por sanción vigente." });
+      setAlert({
+        type: "error",
+        text: isUn
+          ? "Esta delegación no puede intervenir por sanción vigente."
+          : "Este senador/a se encuentra separado del foro o fuera de sesión.",
+      });
       return;
     }
+    const stance = !isUn ? overrideStance ?? speakerStance : "general";
     const nextPos = speakerEntries.length + 1;
     setSpeakerEntries((prev) => [
       ...prev,
@@ -867,9 +902,12 @@ export function MesaConsole({
         delegationId,
         position: nextPos,
         status: currentSpeakerEntry ? "queued" : "speaking",
+        stance,
       },
     ]);
-    logEvent("Lista de Oradores", `${del.name} agregada a la lista.`);
+    const stanceSuffix =
+      stance === "favor" ? " (A favor)" : stance === "contra" ? " (En contra)" : "";
+    logEvent("Lista de Oradores", `${del.name}${stanceSuffix} agregado a la lista.`);
     setAlert(null);
   };
 
@@ -972,8 +1010,77 @@ export function MesaConsole({
   };
 
   // =========================================================================
-  // MODOS DE DEBATE (1 clic, estilo MUN Manager)
+  // MODOS DE DEBATE (ONU) Y ETAPAS DEL PARLAMENTO (GP AZUL)
   // =========================================================================
+  const selectParliamentaryPhase = (key: ParliamentaryPhaseKey) => {
+    const phase = PARLIAMENTARY_PHASES.find((p) => p.key === key);
+    if (!phase) return;
+    setParlPhase(key);
+    setPhaseLabel(phase.label);
+    resetSpeakerTimer(phase.defaultSeconds);
+    logEvent("Etapa Parlamentaria", `${phase.label}: ${phase.description}`);
+
+    if (key === "voting_dictamen") {
+      setTab("votacion");
+      setVoteMode("economic");
+      setVoteOpen(true);
+    } else if (key === "adjournment") {
+      closeCurrentSession();
+    }
+  };
+
+  const triggerParliamentaryMotion = (
+    motion: ParliamentaryMotionDef,
+    proposerName: string,
+    note: string
+  ) => {
+    // Regla Diapositiva 8: las mociones pueden interrumpir a un orador activo
+    if (timerRunning) {
+      stopTimerLoop();
+      endTsRef.current = null;
+      setTimerRunning(false);
+    }
+    setActiveMotionInterrupt({
+      label: motion.label,
+      proposer: proposerName,
+      note: note || motion.description,
+    });
+    logEvent(
+      motion.label,
+      `${proposerName} presentó ${motion.label}${note ? `: ${note}` : ""} (orador pausado si estaba en tribuna).`
+    );
+    setAlert({
+      type: "ok",
+      text: `${motion.label} registrada por ${proposerName}. Reloj del orador en pausa.`,
+    });
+  };
+
+  const launchParliamentaryVoteFromPanel = (params: {
+    title: string;
+    subject: "motion" | "point_of_agreement" | "desafuero";
+    majority: "simple" | "qualified";
+    desafueroDossierId?: string;
+  }) => {
+    setVoteTitle(params.title);
+    setVoteSubject(params.subject);
+    setVoteMajority(params.subject === "desafuero" ? "qualified" : params.majority);
+    setVoteMode("economic");
+    setVoteRound(1);
+    setVoteDefinitive(true);
+    setBallots([]);
+    setPassedOrder([]);
+    setAbsentInRound([]);
+    setActiveDesafueroDossierId(params.desafueroDossierId ?? null);
+    setVoteOpen(true);
+    setParlPhase("voting_dictamen");
+    setPhaseLabel(`7. Votación y Dictamen · ${params.title}`);
+    setTab("votacion");
+    logEvent(
+      "Votación Parlamentaria",
+      `Abierta votación económica de "${params.title}" (${params.subject === "desafuero" || params.majority === "qualified" ? "Mayoría Calificada 3/4" : "Mayoría Simple 50%+1"}).`
+    );
+  };
+
   const openDebateMode = (kind: ActiveCaucusState["kind"]) => {
     if (sessionStatus === "closed") {
       setAlert({ type: "error", text: "La sesión está cerrada; inicia una Nueva Sesión." });
@@ -1002,69 +1109,12 @@ export function MesaConsole({
       return;
     }
 
-    if (kind === "round_robin") {
-      const rr = validateRoundRobin({
-        secondsPerSpeaker: roundRobinSecInput,
-        order: roundRobinOrder,
-      });
-      if (!rr.valid) {
-        setAlert({ type: "error", text: rr.reason ?? "Round Robin inválido." });
-        return;
-      }
-      setActiveCaucus({
-        kind,
-        label: `Round Robin (${roundRobinOrder === "alphabetical" ? "Alfabético" : "Horario"})`,
-        topic: caucusTopicInput.trim() || "Respuesta a crisis",
-        initialMinutes: 1,
-        totalMinutes: 1,
-        durationSec: roundRobinSecInput,
-        remainingSec: roundRobinSecInput,
-        running: false,
-        extended: false,
-        mcList: [],
-      });
-      setPhaseLabel(`Round Robin post-crisis · ${roundRobinSecInput} s por representación`);
-      logEvent("Round Robin", `Iniciado Round Robin (${roundRobinSecInput} s).`);
-      setAlert(null);
-      return;
-    }
-
-    if (kind === "moderated" || kind === "unmoderated") {
-      const v = validateUnCaucus({ durationMinutes: caucusMinutesInput });
-      if (!v.valid) {
-        setAlert({ type: "error", text: v.reason ?? "Duración de caucus inválida." });
-        return;
-      }
-      const label = kind === "moderated" ? "Caucus Moderado" : "Caucus Inmoderado";
-      setActiveCaucus({
-        kind,
-        label,
-        topic: caucusTopicInput.trim() || activeTopicTitle,
-        initialMinutes: caucusMinutesInput,
-        totalMinutes: caucusMinutesInput,
-        durationSec: caucusMinutesInput * 60,
-        remainingSec: caucusMinutesInput * 60,
-        running: false,
-        extended: false,
-        mcList: [],
-      });
-      setPhaseLabel(`${label} (${caucusMinutesInput} min)`);
-      logEvent("Caucus ONU", `Abierto ${label} de ${caucusMinutesInput} min.`);
-      setAlert(null);
-      return;
-    }
-
-    // Debate Formal / Simple (Plenario: 10–25 min, secundado)
-    const v = validatePlenaryDebate({
-      durationMinutes: caucusMinutesInput,
-      proposedById: caucusProposerId,
-      secondedById: caucusSeconderId,
-    });
+    const v = validateUnCaucus({ durationMinutes: caucusMinutesInput });
     if (!v.valid) {
-      setAlert({ type: "error", text: v.reason ?? "Moción de debate inválida." });
+      setAlert({ type: "error", text: v.reason ?? "Duración de caucus inválida." });
       return;
     }
-    const label = kind === "formal_debate" ? "Debate Formal" : "Debate Simple";
+    const label = kind === "moderated" ? "Caucus Moderado" : "Caucus Inmoderado";
     setActiveCaucus({
       kind,
       label,
@@ -1078,10 +1128,7 @@ export function MesaConsole({
       mcList: [],
     });
     setPhaseLabel(`${label} (${caucusMinutesInput} min)`);
-    logEvent(
-      "Debate Plenario",
-      `${label} (${caucusMinutesInput} min) propuesto por ${delegationById.get(caucusProposerId)?.name} y secundado por ${delegationById.get(caucusSeconderId)?.name}.`
-    );
+    logEvent("Caucus ONU", `Abierto ${label} de ${caucusMinutesInput} min.`);
     setAlert(null);
   };
 
@@ -1130,28 +1177,112 @@ export function MesaConsole({
   // =========================================================================
   const beginVoteRound = (round: 1 | 2 | 3) => {
     setVoteRound(round);
-    setVoteDefinitive(round === 3);
-    setPermitirAbs(round !== 3);
-    setPermitirPass(round !== 3);
-    setPermitirDae(isUn ? round === 1 : round === 1 || round === 2);
+    setVoteDefinitive(!isUn || round === 3);
+    setPermitirAbs(isUn && round !== 3);
+    setPermitirPass(isUn && round !== 3);
+    setPermitirDae(isUn && round === 1);
     setBallots([]);
     setAbsentInRound([]);
     setPassedOrder([]);
     setDaeChecked(false);
-    setEconFor(0);
-    setEconAgainst(0);
-    setEconAbstain(0);
     setVoteOpen(true);
-    setPhaseLabel(`Votación · Ronda ${round}${round === 3 ? " (Definitiva)" : ""}`);
-    logEvent("Votación", `Iniciada Ronda ${round} de "${voteTitle}".`);
+    setPhaseLabel(
+      !isUn
+        ? `7. Votación ${voteMode === "economic" ? "Económica (Mano alzada)" : `Nominal · Ronda ${round}`} · ${voteTitle}`
+        : `Votación · Ronda ${round}${round === 3 ? " (Definitiva)" : ""}`
+    );
+    logEvent(
+      "Votación",
+      `Iniciada votación ${voteMode === "economic" ? "económica" : `nominal (Ronda ${round})`} de "${voteTitle}".`
+    );
     setAlert(null);
+  };
+
+  const applyDesafueroOutcomeIfNeeded = useCallback(
+    (approved: boolean) => {
+      if (isUn || voteSubject !== "desafuero" || !activeDesafueroDossierId) return;
+      const targetDossier = dossiers.find((d) => d.id === activeDesafueroDossierId);
+      setDossiers((prev) =>
+        prev.map((d) =>
+          d.id === activeDesafueroDossierId
+            ? { ...d, plenaryResult: approved ? "approved" : "rejected" }
+            : d
+        )
+      );
+      if (approved && targetDossier) {
+        setDesaforadoIds((prev) =>
+          prev.includes(targetDossier.targetDelegationId)
+            ? prev
+            : [...prev, targetDossier.targetDelegationId]
+        );
+        logEvent(
+          "Desafuero Aprobado (3/4)",
+          `${targetDossier.targetName} fue separado del foro por mayoría calificada (3/4).`
+        );
+        setAlert({
+          type: "ok",
+          text: `Juicio de Procedencia aprobado por 3/4: ${targetDossier.targetName} queda separado del foro.`,
+        });
+      } else if (targetDossier) {
+        logEvent(
+          "Desafuero Rechazado",
+          `No se alcanzó la mayoría calificada (3/4) para desaforar a ${targetDossier.targetName}.`
+        );
+      }
+      setActiveDesafueroDossierId(null);
+    },
+    [isUn, voteSubject, activeDesafueroDossierId, dossiers, logEvent]
+  );
+
+  const resolveEconomicHandRaiseVote = (passed: boolean) => {
+    const majLabel =
+      effectiveVoteMajority === "qualified"
+        ? "Mayoría Calificada (3/4)"
+        : "Mayoría Simple (50%+1)";
+    const snap: VoteRoundSnapshot = {
+      roundNo: voteRound,
+      definitive: true,
+      economicHandRaise: true,
+      titleSnapshot: voteTitle,
+      majoritySnapshot: majLabel,
+      yes: [],
+      no: [],
+      abstain: [],
+      daeList: [],
+      result: passed ? "approved" : "rejected",
+      vetoedBy: [],
+      autoApprovedUnanimous: false,
+      abstentionsExceededHalf: false,
+    };
+    setVoteRoundsHistory((prev) => [snap, ...prev]);
+    setVoteOpen(false);
+    setPhaseLabel(
+      `Dictamen de Presidencia: ${passed ? "APROBADA" : "RECHAZADA"} (${majLabel})`
+    );
+    logEvent(
+      "Dictamen (Votación Económica)",
+      `"${voteTitle}" → ${passed ? "PASA / APROBADA" : "NO PASA / RECHAZADA"} a mano alzada (${majLabel}).`
+    );
+    applyDesafueroOutcomeIfNeeded(passed);
   };
 
   const finalizeCurrentRoundSnapshot = useCallback(
     (finalBallots: BallotRecord[], evalResult: ReturnType<typeof evaluateVote>) => {
+      const majLabel = isUn
+        ? effectiveVoteMajority === "qualified"
+          ? "Mayoría Calificada (2/3)"
+          : effectiveVoteMajority === "absolute"
+            ? "Mayoría Absoluta (50%+1)"
+            : "Mayoría Simple"
+        : effectiveVoteMajority === "qualified"
+          ? "Mayoría Calificada (3/4)"
+          : "Mayoría Simple (50%+1)";
       const snap: VoteRoundSnapshot = {
         roundNo: voteRound,
-        definitive: voteDefinitive || voteRound === 3,
+        definitive: voteDefinitive || voteRound === 3 || !isUn,
+        economicHandRaise: false,
+        titleSnapshot: voteTitle,
+        majoritySnapshot: majLabel,
         yes: finalBallots.filter((b) => b.choice === "for").map((b) => b.delegationId),
         no: finalBallots.filter((b) => b.choice === "against").map((b) => b.delegationId),
         abstain: finalBallots.filter((b) => b.choice === "abstain").map((b) => b.delegationId),
@@ -1164,11 +1295,12 @@ export function MesaConsole({
       setVoteRoundsHistory((prev) => [snap, ...prev.filter((r) => r.roundNo !== voteRound)]);
       setVoteOpen(false);
       logEvent(
-        "Resultado Ronda " + voteRound,
+        isUn ? "Resultado Ronda " + voteRound : "Dictamen Nominal",
         `"${voteTitle}" → ${evalResult.result.toUpperCase()} (A favor: ${evalResult.votesFor}, En contra: ${evalResult.votesAgainst}, Abst: ${evalResult.votesAbstain}).`
       );
+      applyDesafueroOutcomeIfNeeded(evalResult.result === "approved");
     },
-    [voteRound, voteDefinitive, voteTitle, logEvent]
+    [isUn, effectiveVoteMajority, voteRound, voteDefinitive, voteTitle, logEvent, applyDesafueroOutcomeIfNeeded]
   );
 
   const castNominalBallot = (choice: BallotChoice | "absent") => {
@@ -1228,7 +1360,7 @@ export function MesaConsole({
       const finalEval = evaluateVote({
         engine: committee.engine,
         subjectType: voteSubject,
-        majorityKind: voteMajority,
+        majorityKind: effectiveVoteMajority,
         roundNo: voteRound,
         eligibleDelegations: eligibleVoters,
         ballots: nextBallots,
@@ -1365,7 +1497,7 @@ export function MesaConsole({
               </Link>
               <span className="text-crema/30">/</span>
               <span className="rounded-full border border-dorado/40 bg-dorado/15 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-dorado">
-                {committee.acronym} · {isUn ? "Protocolo ONU" : "Protocolo Plenario"}
+                {committee.acronym} · {getEngineLabel(committee.engine)}
                 {vetoConfigured ? " · Veto" : ""}
               </span>
               <span className="text-crema/70">Sesión {currentSessionNumber}</span>
@@ -1436,10 +1568,14 @@ export function MesaConsole({
               Con voto: <strong className="text-crema">{quorum.presentVoting}</strong>
             </span>
             <span>
-              2/3: <strong className="text-dorado">{quorum.qualifiedTwoThirds}</strong>
+              {quorum.qualifiedLabel}:{" "}
+              <strong className="text-dorado">{quorum.qualifiedRequired}</strong>
             </span>
             <span>
-              Abs: <strong className="text-crema">{quorum.absoluteHalfPlusOne}</strong>
+              {isUn ? "Abs" : "Simple (50%+1)"}:{" "}
+              <strong className="text-crema">
+                {isUn ? quorum.absoluteHalfPlusOne : quorum.simpleRequired ?? quorum.absoluteHalfPlusOne}
+              </strong>
             </span>
           </div>
         </nav>
@@ -1475,14 +1611,38 @@ export function MesaConsole({
               ) : (
                 <>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-marino/65">
-                    Sesión {currentSessionNumber} · Tópico {activeTopicLetter}
+                    Sesión {currentSessionNumber} · {isUn ? `Tópico ${activeTopicLetter}` : "1. Inicio de la sesión"}
                   </p>
                   <h2 className="text-3xl font-extralight text-marino">
-                    ¿Listo para comenzar con el pase de lista?
+                    {isUn
+                      ? "¿Listo para comenzar con el pase de lista?"
+                      : "¿Listo para abrir la sesión del Parlamento?"}
                   </h2>
                   <p className="mx-auto max-w-xl text-sm text-marino/75">
                     {activeTopicTitle}
                   </p>
+                  {!isUn ? (
+                    <div className="mx-auto flex max-w-lg flex-wrap items-center justify-center gap-4 rounded-[16px] border border-marino/12 bg-crema px-5 py-3 text-xs text-marino">
+                      <label className="inline-flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={oathDone}
+                          onChange={(e) => setOathDone(e.target.checked)}
+                          className="h-4 w-4 accent-marino"
+                        />
+                        Juramento realizado
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={anthemDone}
+                          onChange={(e) => setAnthemDone(e.target.checked)}
+                          className="h-4 w-4 accent-marino"
+                        />
+                        Himno Nacional entonado
+                      </label>
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                     <Button type="button" size="lg" onClick={startRollCall}>
                       Pasar Lista (uno por uno)
@@ -1493,9 +1653,51 @@ export function MesaConsole({
                       size="lg"
                       onClick={markAllPresentAndStart}
                     >
-                      Marcar todos presentes e iniciar sesión
+                      {isUn
+                        ? "Marcar todos presentes e iniciar sesión"
+                        : "Marcar senadores presentes e iniciar sesión"}
                     </Button>
                   </div>
+                  {!isUn ? (
+                    <div className="mx-auto max-w-2xl pt-4 text-left">
+                      <ParliamentaryToolsPanel
+                        delegations={delegations}
+                        sessionStarted={false}
+                        sessionStatus={sessionStatus}
+                        activeMotionInterrupt={activeMotionInterrupt}
+                        activeIllustration={activeIllustration}
+                        dossiers={dossiers}
+                        onAddDossier={(dos) => {
+                          setDossiers((prev) => [dos, ...prev]);
+                          logEvent(
+                            "Carpeta de Investigación",
+                            `Entregada antes de sesión contra ${dos.targetName} (por ${dos.proposerName}).`
+                          );
+                        }}
+                        onUpdateDossierMesaStatus={(id, status) => {
+                          setDossiers((prev) =>
+                            prev.map((d) => (d.id === id ? { ...d, mesaStatus: status } : d))
+                          );
+                          logEvent(
+                            "Revisión Desafuero",
+                            `Carpeta marcada como ${status === "admitted" ? "Admitida" : "Desechada"}.`
+                          );
+                        }}
+                        onTriggerMotion={triggerParliamentaryMotion}
+                        onClearMotionInterrupt={() => setActiveMotionInterrupt(null)}
+                        onGrantPrivilegeFloor={(delId) => addSpeakerToQueue(delId, "general")}
+                        onSetIllustration={setActiveIllustration}
+                        onLaunchVote={launchParliamentaryVoteFromPanel}
+                        onSuspendSession={() => {
+                          setSessionStatus("suspended");
+                          setPhaseLabel("Moción de Suspensión · Pausa temporal");
+                        }}
+                        onCloseSession={closeCurrentSession}
+                        onLog={logEvent}
+                        onAlert={setAlert}
+                      />
+                    </div>
+                  ) : null}
                 </>
               )}
             </section>
@@ -1604,15 +1806,21 @@ export function MesaConsole({
                       <td className="tabular-nums py-2.5 text-right">{quorum.absent}</td>
                     </tr>
                     <tr>
-                      <td className="py-2.5 text-crema/75">Mayoría Absoluta (50%+1)</td>
+                      <td className="py-2.5 text-crema/75">
+                        {isUn ? "Mayoría Absoluta (50%+1)" : "Mayoría Simple (50%+1)"}
+                      </td>
                       <td className="tabular-nums py-2.5 text-right font-semibold">
-                        {quorum.absoluteHalfPlusOne}
+                        {isUn
+                          ? quorum.absoluteHalfPlusOne
+                          : quorum.simpleRequired ?? quorum.absoluteHalfPlusOne}
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-2.5 text-crema/75">Mayoría Calificada (2/3)</td>
+                      <td className="py-2.5 text-crema/75">
+                        Mayoría Calificada ({quorum.qualifiedLabel})
+                      </td>
                       <td className="tabular-nums py-2.5 text-right font-semibold text-dorado">
-                        {quorum.qualifiedTwoThirds}
+                        {quorum.qualifiedRequired}
                       </td>
                     </tr>
                     <tr>
@@ -1754,8 +1962,8 @@ export function MesaConsole({
                     </div>
                   </div>
 
-                  {/* Registro rápido de participaciones a Mano Alzada (Moderado / Formal / Debate General / Round Robin) */}
-                  {activeCaucus.kind !== "unmoderated" && activeCaucus.kind !== "simple_debate" ? (
+                  {/* Registro rápido de participaciones a Mano Alzada (ONU) */}
+                  {activeCaucus.kind !== "unmoderated" ? (
                     <div className="grid grid-cols-1 gap-5 border-t border-crema/12 pt-5 md:grid-cols-12">
                       <div className="space-y-3 md:col-span-6">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dorado">
@@ -1837,9 +2045,16 @@ export function MesaConsole({
                           </span>
                         </div>
                         <div className="text-center md:col-span-7 md:text-right">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
-                            Orador actual
-                          </p>
+                          <div className="flex flex-wrap items-center justify-center gap-2 md:justify-end">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
+                              {isUn ? "Orador actual" : `Senador/a en tribuna · ${phaseLabel}`}
+                            </p>
+                            {!isUn && currentSpeakerEntry.stance && currentSpeakerEntry.stance !== "general" ? (
+                              <span className="rounded-full border border-dorado/40 bg-dorado/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-dorado">
+                                {currentSpeakerEntry.stance === "favor" ? "✓ A favor" : "✕ En contra"}
+                              </span>
+                            ) : null}
+                          </div>
                           <h2 className="mt-1 text-3xl font-light uppercase tracking-[0.04em] sm:text-4xl">
                             {delegationById.get(currentSpeakerEntry.delegationId)?.name}
                           </h2>
@@ -1871,41 +2086,93 @@ export function MesaConsole({
                           <Button type="button" size="sm" onClick={toggleSpeakerTimer}>
                             {timerRunning ? "Pausar" : "Iniciar"}
                           </Button>
+                          {!isUn ? (
+                            <Button
+                              type="button"
+                              variant="glass"
+                              size="sm"
+                              onClick={() => {
+                                if (timerRunning) {
+                                  stopTimerLoop();
+                                  endTsRef.current = null;
+                                  setTimerRunning(false);
+                                }
+                                setActiveMotionInterrupt({
+                                  label: "Moción parlamentaria en sala",
+                                  proposer: "Interrupción en curso",
+                                  note: "Reloj del senador en pausa mientras la Mesa atiende la moción.",
+                                });
+                              }}
+                            >
+                              ⚡ Atender moción (pausa)
+                            </Button>
+                          ) : null}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="glass"
-                            size="sm"
-                            onClick={() => openPostSpeech("sp")}
-                          >
-                            Sesión Ext.
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="glass"
-                            size="sm"
-                            onClick={() => openPostSpeech("p")}
-                          >
-                            Preguntas
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="glass"
-                            size="sm"
-                            onClick={() => openPostSpeech("c")}
-                          >
-                            Comentarios
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="glass"
-                            size="sm"
-                            onClick={() => openPostSpeech("m")}
-                          >
-                            Mesa
-                          </Button>
+                          {isUn ? (
+                            <>
+                              <Button
+                                type="button"
+                                variant="glass"
+                                size="sm"
+                                onClick={() => openPostSpeech("sp")}
+                              >
+                                Sesión Ext.
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="glass"
+                                size="sm"
+                                onClick={() => openPostSpeech("p")}
+                              >
+                                Preguntas
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="glass"
+                                size="sm"
+                                onClick={() => openPostSpeech("c")}
+                              >
+                                Comentarios
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="glass"
+                                size="sm"
+                                onClick={() => openPostSpeech("m")}
+                              >
+                                Mesa
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                type="button"
+                                variant="glass"
+                                size="sm"
+                                onClick={() => openPostSpeech("p")}
+                              >
+                                Preguntas parl.
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="glass"
+                                size="sm"
+                                onClick={() => openPostSpeech("c")}
+                              >
+                                Réplicas
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="glass"
+                                size="sm"
+                                onClick={() => openPostSpeech("m")}
+                              >
+                                Ceder a Mesa
+                              </Button>
+                            </>
+                          )}
                           <Button type="button" size="sm" onClick={advanceToNextSpeaker}>
                             Siguiente →
                           </Button>
@@ -2002,11 +2269,12 @@ export function MesaConsole({
                       </div>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Select
                         value={selectedAddSpeakerId}
                         onChange={(e) => setSelectedAddSpeakerId(e.target.value)}
                         disabled={speakerListSuspended}
+                        className="flex-1"
                       >
                         {delegations.map((d) => (
                           <option key={d.id} value={d.id}>
@@ -2014,6 +2282,20 @@ export function MesaConsole({
                           </option>
                         ))}
                       </Select>
+                      {!isUn ? (
+                        <Select
+                          value={speakerStance}
+                          onChange={(e) =>
+                            setSpeakerStance(e.target.value as "general" | "favor" | "contra")
+                          }
+                          disabled={speakerListSuspended}
+                          className="w-32 !text-xs"
+                        >
+                          <option value="general">General</option>
+                          <option value="favor">A favor</option>
+                          <option value="contra">En contra</option>
+                        </Select>
+                      ) : null}
                       <Button
                         type="button"
                         disabled={speakerListSuspended}
@@ -2026,7 +2308,7 @@ export function MesaConsole({
                     <div className="max-h-[260px] divide-y divide-marino/10 overflow-y-auto rounded-[14px] border border-marino/10 bg-crema">
                       {queuedSpeakers.length === 0 ? (
                         <p className="p-5 text-center text-xs text-marino/60">
-                          No hay delegaciones en cola.
+                          {isUn ? "No hay delegaciones en cola." : "No hay senadores en turno."}
                         </p>
                       ) : (
                         queuedSpeakers.map((entry, idx) => (
@@ -2034,11 +2316,22 @@ export function MesaConsole({
                             key={entry.id}
                             className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
                           >
-                            <span className="font-medium text-marino">
-                              <strong className="mr-2 tabular-nums text-marino/55">
+                            <span className="flex flex-wrap items-center gap-1.5 font-medium text-marino">
+                              <strong className="mr-1 tabular-nums text-marino/55">
                                 {idx + 1}.
                               </strong>
                               {delegationById.get(entry.delegationId)?.name}
+                              {!isUn && entry.stance && entry.stance !== "general" ? (
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                                    entry.stance === "favor"
+                                      ? "bg-marino text-dorado"
+                                      : "border border-ladrillo/40 text-ladrillo"
+                                  }`}
+                                >
+                                  {entry.stance === "favor" ? "A favor" : "En contra"}
+                                </span>
+                              ) : null}
                             </span>
                             <div className="flex items-center gap-1">
                               <button
@@ -2095,54 +2388,94 @@ export function MesaConsole({
                     </div>
                   </section>
 
-                  {/* PROTOCOLO EN SALA (Puntos, Evidencia, Notas Diplomáticas, Escritura/Resolutivo) */}
-                  <section className="rounded-[22px] border border-marino/12 bg-crema-elevada p-6 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-marino">
-                        Protocolo en sala ({isUn ? "ONU" : "Plenario"})
-                      </h3>
-                      <div className="flex gap-1">
-                        {(
-                          [
-                            ["puntos", "Puntos / Derechos"],
-                            ["notas", `Notas (${diplomaticNotes.length})`],
-                            ["resolutivo", isUn ? "Flujo ONU" : "Escritura / Hoja"],
-                          ] as [ProtocolSubDrawer, string][]
-                        ).map(([k, lbl]) => (
-                          <button
-                            key={k}
-                            type="button"
-                            onClick={() => setProtocolDrawer(k)}
-                            className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium ${
-                              protocolDrawer === k
-                                ? "bg-marino text-dorado"
-                                : "border border-marino/15 text-marino/75 hover:border-marino"
-                            }`}
-                          >
-                            {lbl}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {protocolDrawer === "puntos" ? (
-                      <div className="space-y-4">
-                        <div className="flex flex-wrap gap-2">
-                          {(isUn ? UN_POINTS : PLENARY_POINTS).map((pt) => (
-                            <Button
-                              key={pt.key}
+                  {/* PROTOCOLO EN SALA: ONU (Puntos, Evidencia, Notas, Flujo) o PARLAMENTARIO (13 Mociones, Ilustración, Desafuero) */}
+                  {!isUn ? (
+                    <ParliamentaryToolsPanel
+                      delegations={delegations}
+                      sessionStarted={sessionStarted}
+                      sessionStatus={sessionStatus}
+                      activeMotionInterrupt={activeMotionInterrupt}
+                      activeIllustration={activeIllustration}
+                      dossiers={dossiers}
+                      onAddDossier={(dos) => {
+                        setDossiers((prev) => [dos, ...prev]);
+                        logEvent(
+                          "Carpeta de Investigación",
+                          `Registrada contra ${dos.targetName} (por ${dos.proposerName}).`
+                        );
+                      }}
+                      onUpdateDossierMesaStatus={(id, status) => {
+                        setDossiers((prev) =>
+                          prev.map((d) => (d.id === id ? { ...d, mesaStatus: status } : d))
+                        );
+                        logEvent(
+                          "Revisión Desafuero",
+                          `Carpeta marcada como ${status === "admitted" ? "Admitida por Mesa" : "Desechada"}.`
+                        );
+                      }}
+                      onTriggerMotion={triggerParliamentaryMotion}
+                      onClearMotionInterrupt={() => setActiveMotionInterrupt(null)}
+                      onGrantPrivilegeFloor={(delId) => {
+                        addSpeakerToQueue(delId, "general");
+                        setActiveMotionInterrupt(null);
+                      }}
+                      onSetIllustration={setActiveIllustration}
+                      onLaunchVote={launchParliamentaryVoteFromPanel}
+                      onSuspendSession={() => {
+                        setSessionStatus("suspended");
+                        setPhaseLabel("Moción de Suspensión · Pausa temporal del Parlamento");
+                      }}
+                      onCloseSession={closeCurrentSession}
+                      onLog={logEvent}
+                      onAlert={setAlert}
+                    />
+                  ) : (
+                    <section className="rounded-[22px] border border-marino/12 bg-crema-elevada p-6 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-marino">
+                          Protocolo en sala (ONU)
+                        </h3>
+                        <div className="flex gap-1">
+                          {(
+                            [
+                              ["puntos", "Puntos / Derechos"],
+                              ["notas", `Notas (${diplomaticNotes.length})`],
+                              ["resolutivo", "Flujo ONU"],
+                            ] as [ProtocolSubDrawer, string][]
+                          ).map(([k, lbl]) => (
+                            <button
+                              key={k}
                               type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                logEvent("Punto", `${pt.label} atendido.`);
-                                setAlert({ type: "ok", text: `${pt.label} registrado.` });
-                              }}
+                              onClick={() => setProtocolDrawer(k)}
+                              className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium ${
+                                protocolDrawer === k
+                                  ? "bg-marino text-dorado"
+                                  : "border border-marino/15 text-marino/75 hover:border-marino"
+                              }`}
                             >
-                              {pt.label}
-                            </Button>
+                              {lbl}
+                            </button>
                           ))}
-                          {isUn ? (
+                        </div>
+                      </div>
+
+                      {protocolDrawer === "puntos" ? (
+                        <div className="space-y-4">
+                          <div className="flex flex-wrap gap-2">
+                            {UN_POINTS.map((pt) => (
+                              <Button
+                                key={pt.key}
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  logEvent("Punto", `${pt.label} atendido.`);
+                                  setAlert({ type: "ok", text: `${pt.label} registrado.` });
+                                }}
+                              >
+                                {pt.label}
+                              </Button>
+                            ))}
                             <Button
                               type="button"
                               variant="outline"
@@ -2154,25 +2487,8 @@ export function MesaConsole({
                             >
                               Derecho a Réplica
                             </Button>
-                          ) : (
-                            PLENARY_RIGHTS.map((r) => (
-                              <Button
-                                key={r.key}
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  logEvent("Derecho", `${r.label} concedido.`);
-                                  setAlert({ type: "ok", text: `${r.label} registrado.` });
-                                }}
-                              >
-                                {r.label}
-                              </Button>
-                            ))
-                          )}
-                        </div>
+                          </div>
 
-                        {isUn ? (
                           <div className="space-y-2 border-t border-marino/10 pt-3">
                             <p className="text-xs font-semibold text-marino">
                               Punto de Evidencia (1 sesión para presentar fuente)
@@ -2273,129 +2589,127 @@ export function MesaConsole({
                               </div>
                             ))}
                           </div>
-                        ) : null}
-                      </div>
-                    ) : null}
+                        </div>
+                      ) : null}
 
-                    {protocolDrawer === "notas" ? (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <Select
-                            value={noteFromId}
-                            onChange={(e) => setNoteFromId(e.target.value)}
-                            className="!py-2 !text-xs"
-                          >
-                            {delegations.map((d) => (
-                              <option key={d.id} value={d.id}>
-                                De: {d.name}
-                              </option>
-                            ))}
-                          </Select>
-                          <Select
-                            value={noteToId}
-                            onChange={(e) => setNoteToId(e.target.value)}
-                            className="!py-2 !text-xs"
-                          >
-                            <option value="MESA">Para: Mesa Directiva</option>
-                            {delegations.map((d) => (
-                              <option key={d.id} value={d.id}>
-                                Para: {d.name}
-                              </option>
-                            ))}
-                          </Select>
-                          <Input
-                            value={noteSummary}
-                            onChange={(e) => setNoteSummary(e.target.value)}
-                            placeholder="Asunto de la nota diplomática"
-                            className="sm:col-span-2 !py-2 !text-xs"
-                          />
-                          <div className="sm:col-span-2 flex justify-end">
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => {
-                                if (!noteSummary.trim()) return;
-                                const from = delegationById.get(noteFromId)?.name ?? "Delegación";
-                                const to =
-                                  noteToId === "MESA"
-                                    ? "Mesa Directiva"
-                                    : delegationById.get(noteToId)?.name ?? "Delegación";
-                                setDiplomaticNotes((p) => [
-                                  {
-                                    id: `n-${Date.now()}`,
-                                    at: new Date().toLocaleTimeString("es-MX", {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    }),
-                                    from,
-                                    to,
-                                    summary: noteSummary.trim(),
-                                    status: "pending",
-                                  },
-                                  ...p,
-                                ]);
-                                logEvent("Nota Diplomática", `${from} → ${to}: ${noteSummary.trim()}`);
-                                setNoteSummary("");
-                              }}
+                      {protocolDrawer === "notas" ? (
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <Select
+                              value={noteFromId}
+                              onChange={(e) => setNoteFromId(e.target.value)}
+                              className="!py-2 !text-xs"
                             >
-                              Registrar nota
-                            </Button>
+                              {delegations.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  De: {d.name}
+                                </option>
+                              ))}
+                            </Select>
+                            <Select
+                              value={noteToId}
+                              onChange={(e) => setNoteToId(e.target.value)}
+                              className="!py-2 !text-xs"
+                            >
+                              <option value="MESA">Para: Mesa Directiva</option>
+                              {delegations.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  Para: {d.name}
+                                </option>
+                              ))}
+                            </Select>
+                            <Input
+                              value={noteSummary}
+                              onChange={(e) => setNoteSummary(e.target.value)}
+                              placeholder="Asunto de la nota diplomática"
+                              className="sm:col-span-2 !py-2 !text-xs"
+                            />
+                            <div className="sm:col-span-2 flex justify-end">
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => {
+                                  if (!noteSummary.trim()) return;
+                                  const from = delegationById.get(noteFromId)?.name ?? "Delegación";
+                                  const to =
+                                    noteToId === "MESA"
+                                      ? "Mesa Directiva"
+                                      : delegationById.get(noteToId)?.name ?? "Delegación";
+                                  setDiplomaticNotes((p) => [
+                                    {
+                                      id: `n-${Date.now()}`,
+                                      at: new Date().toLocaleTimeString("es-MX", {
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      }),
+                                      from,
+                                      to,
+                                      summary: noteSummary.trim(),
+                                      status: "pending",
+                                    },
+                                    ...p,
+                                  ]);
+                                  logEvent("Nota Diplomática", `${from} → ${to}: ${noteSummary.trim()}`);
+                                  setNoteSummary("");
+                                }}
+                              >
+                                Registrar nota
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="max-h-44 space-y-1.5 overflow-y-auto">
+                            {diplomaticNotes.map((n) => (
+                              <div
+                                key={n.id}
+                                className="flex items-center justify-between gap-2 rounded-[10px] border border-marino/12 bg-crema px-3 py-2 text-xs"
+                              >
+                                <div>
+                                  <strong>
+                                    {n.from} → {n.to}:
+                                  </strong>{" "}
+                                  {n.summary}
+                                </div>
+                                {n.status === "pending" ? (
+                                  <div className="flex gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDiplomaticNotes((p) =>
+                                          p.map((x) =>
+                                            x.id === n.id ? { ...x, status: "approved" } : x
+                                          )
+                                        )
+                                      }
+                                      className="cursor-pointer rounded bg-marino px-2 py-0.5 text-[10px] text-dorado"
+                                    >
+                                      Autorizar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDiplomaticNotes((p) =>
+                                          p.map((x) =>
+                                            x.id === n.id ? { ...x, status: "denied" } : x
+                                          )
+                                        )
+                                      }
+                                      className="cursor-pointer rounded border border-ladrillo/40 px-2 py-0.5 text-[10px] text-ladrillo"
+                                    >
+                                      Denegar
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-[10px] font-semibold uppercase text-marino/65">
+                                    {n.status === "approved" ? "Autorizada" : "Denegada"}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
                           </div>
                         </div>
-                        <div className="max-h-44 space-y-1.5 overflow-y-auto">
-                          {diplomaticNotes.map((n) => (
-                            <div
-                              key={n.id}
-                              className="flex items-center justify-between gap-2 rounded-[10px] border border-marino/12 bg-crema px-3 py-2 text-xs"
-                            >
-                              <div>
-                                <strong>
-                                  {n.from} → {n.to}:
-                                </strong>{" "}
-                                {n.summary}
-                              </div>
-                              {n.status === "pending" ? (
-                                <div className="flex gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setDiplomaticNotes((p) =>
-                                        p.map((x) =>
-                                          x.id === n.id ? { ...x, status: "approved" } : x
-                                        )
-                                      )
-                                    }
-                                    className="cursor-pointer rounded bg-marino px-2 py-0.5 text-[10px] text-dorado"
-                                  >
-                                    Autorizar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setDiplomaticNotes((p) =>
-                                        p.map((x) =>
-                                          x.id === n.id ? { ...x, status: "denied" } : x
-                                        )
-                                      )
-                                    }
-                                    className="cursor-pointer rounded border border-ladrillo/40 px-2 py-0.5 text-[10px] text-ladrillo"
-                                  >
-                                    Denegar
-                                  </button>
-                                </div>
-                              ) : (
-                                <span className="text-[10px] font-semibold uppercase text-marino/65">
-                                  {n.status === "approved" ? "Autorizada" : "Denegada"}
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : null}
+                      ) : null}
 
-                    {protocolDrawer === "resolutivo" ? (
-                      isUn ? (
+                      {protocolDrawer === "resolutivo" ? (
                         <div className="space-y-3 text-xs">
                           {resolutions.map((doc) => {
                             const wp = evaluateWorkingPaperEndorsement(
@@ -2511,151 +2825,9 @@ export function MesaConsole({
                             );
                           })}
                         </div>
-                      ) : (
-                        <div className="space-y-3 text-xs">
-                          <Select
-                            value={plenaryDocStage}
-                            onChange={(e) => {
-                              const val = e.target
-                                .value as (typeof PLENARY_RESOLUTION_STAGES)[number]["key"];
-                              setPlenaryDocStage(val);
-                              const lbl =
-                                PLENARY_RESOLUTION_STAGES.find((s) => s.key === val)?.label ?? val;
-                              setPhaseLabel(lbl);
-                              logEvent("Flujo Plenario", lbl);
-                            }}
-                            className="!py-2 !text-xs"
-                          >
-                            {PLENARY_RESOLUTION_STAGES.map((st) => (
-                              <option key={st.key} value={st.key}>
-                                {st.label}
-                              </option>
-                            ))}
-                          </Select>
-                          <div>
-                            <p className="mb-1.5 font-semibold text-marino">
-                              Comité de Escritura ({writingCommitteeIds.length} con Oficial de
-                              Conferencias):
-                            </p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {delegations.map((d) => {
-                                const active = writingCommitteeIds.includes(d.id);
-                                return (
-                                  <button
-                                    key={d.id}
-                                    type="button"
-                                    onClick={() =>
-                                      setWritingCommitteeIds((p) =>
-                                        p.includes(d.id)
-                                          ? p.filter((x) => x !== d.id)
-                                          : [...p, d.id]
-                                      )
-                                    }
-                                    className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] ${
-                                      active
-                                        ? "bg-marino font-semibold text-dorado"
-                                        : "border border-marino/20 bg-crema text-marino"
-                                    }`}
-                                  >
-                                    {d.name}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                          <div className="space-y-2 border-t border-marino/10 pt-2.5">
-                            <p className="font-semibold text-marino">
-                              Enmiendas a discreción de la Mesa (Art. 1.9 — no se votan):
-                            </p>
-                            <div className="flex gap-1.5">
-                              <Select
-                                value={plenaryAmendFrom}
-                                onChange={(e) => setPlenaryAmendFrom(e.target.value)}
-                                className="max-w-[160px] !py-1.5 !text-xs"
-                              >
-                                {delegations.map((d) => (
-                                  <option key={d.id} value={d.id}>
-                                    {d.name}
-                                  </option>
-                                ))}
-                              </Select>
-                              <Input
-                                value={plenaryAmendText}
-                                onChange={(e) => setPlenaryAmendText(e.target.value)}
-                                placeholder="Cambio específico"
-                                className="flex-1 !py-1.5 !text-xs"
-                              />
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => {
-                                  if (!plenaryAmendText.trim()) return;
-                                  const from =
-                                    delegationById.get(plenaryAmendFrom)?.name ?? "Representación";
-                                  setPlenaryAmendments((p) => [
-                                    {
-                                      id: `pa-${Date.now()}`,
-                                      from,
-                                      text: plenaryAmendText.trim(),
-                                      decision: "pending",
-                                    },
-                                    ...p,
-                                  ]);
-                                  setPlenaryAmendText("");
-                                }}
-                              >
-                                +
-                              </Button>
-                            </div>
-                            {plenaryAmendments.map((am) => (
-                              <div
-                                key={am.id}
-                                className="flex items-center justify-between gap-2 rounded bg-crema px-2.5 py-1.5"
-                              >
-                                <span>
-                                  <strong>{am.from}:</strong> {am.text}
-                                </span>
-                                {am.decision === "pending" ? (
-                                  <div className="flex gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setPlenaryAmendments((p) =>
-                                          p.map((x) =>
-                                            x.id === am.id ? { ...x, decision: "accepted" } : x
-                                          )
-                                        )
-                                      }
-                                      className="cursor-pointer rounded bg-marino px-2 py-0.5 text-[10px] text-dorado"
-                                    >
-                                      Aceptar
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setPlenaryAmendments((p) =>
-                                          p.map((x) =>
-                                            x.id === am.id ? { ...x, decision: "rejected" } : x
-                                          )
-                                        )
-                                      }
-                                      className="cursor-pointer rounded border border-ladrillo/40 px-2 py-0.5 text-[10px] text-ladrillo"
-                                    >
-                                      Rechazar
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <span className="font-semibold text-marino/65">
-                                    {am.decision === "accepted" ? "✓ Incorporada" : "Rechazada"}
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )
-                    ) : null}
-                  </section>
+                      ) : null}
+                    </section>
+                  )}
                 </div>
 
                 {/* COLUMNA DERECHA (6 cols): Siguiente Orador + Votación rápida + Modo de Debate + N° Sesión + Amonestaciones */}
@@ -2675,177 +2847,232 @@ export function MesaConsole({
                   <div className="divide-y divide-marino/12 rounded-[22px] border border-marino/12 bg-crema-elevada">
                     {/* Votación rápida de mociones */}
                     <section className="p-6 space-y-4">
-                      <div>
-                        <h3 className="text-lg font-medium text-marino">Votación rápida</h3>
-                        <p className="text-xs text-marino/65">
-                          Se consideran los presentes ({quorum.presentTotal}). Simple: A favor &gt;
-                          En contra.
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-3 gap-3">
-                        <label className="space-y-1">
-                          <input
-                            type="number"
-                            min={0}
-                            max={quorum.presentTotal}
-                            value={quickYes}
-                            onChange={(e) => setQuickYes(Math.max(0, Number(e.target.value) || 0))}
-                            className="tabular-nums w-full rounded-[10px] border border-marino/20 bg-crema px-3 py-2 text-lg font-medium text-marino"
+                      {!isUn ? (
+                        <>
+                          <div>
+                            <h3 className="text-lg font-medium text-marino">
+                              Votación económica rápida (Mano alzada)
+                            </h3>
+                            <p className="text-xs text-marino/65">
+                              Registra directamente si la moción pasa o no · Simple (50%+1):{" "}
+                              <strong>
+                                {quorum.simpleRequired ?? quorum.absoluteHalfPlusOne}
+                              </strong>{" "}
+                              · Calificada (3/4): <strong>{quorum.qualifiedRequired}</strong>.
+                            </p>
+                          </div>
+                          <Input
+                            value={quickParlLabel}
+                            onChange={(e) => setQuickParlLabel(e.target.value)}
+                            placeholder="Asunto o moción a mano alzada (opcional)"
+                            className="!py-2 !text-xs"
                           />
-                          <span className="block text-xs font-semibold text-marino">✓ A Favor</span>
-                        </label>
-                        <label className="space-y-1">
-                          <input
-                            type="number"
-                            min={0}
-                            max={quorum.presentTotal}
-                            value={quickNo}
-                            onChange={(e) => setQuickNo(Math.max(0, Number(e.target.value) || 0))}
-                            className="tabular-nums w-full rounded-[10px] border border-marino/20 bg-crema px-3 py-2 text-lg font-medium text-marino"
-                          />
-                          <span className="block text-xs font-semibold text-marino">✕ En Contra</span>
-                        </label>
-                        <label className="space-y-1">
-                          <input
-                            type="number"
-                            min={0}
-                            max={quorum.presentTotal}
-                            value={quickAbs}
-                            onChange={(e) => setQuickAbs(Math.max(0, Number(e.target.value) || 0))}
-                            className="tabular-nums w-full rounded-[10px] border border-marino/20 bg-crema px-3 py-2 text-lg font-medium text-marino"
-                          />
-                          <span className="block text-xs font-medium text-marino/75">
-                            ○ Abstenciones
-                          </span>
-                        </label>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap gap-3 text-xs text-marino">
-                          {(
-                            [
-                              ["simple", "Simple"],
-                              ["absolute", "Absoluta"],
-                              ["qualified", "Calificada"],
-                            ] as [MajorityKind, string][]
-                          ).map(([k, lbl]) => (
-                            <label key={k} className="inline-flex cursor-pointer items-center gap-1.5">
-                              <input
-                                type="radio"
-                                name="quickMaj"
-                                checked={quickMajority === k}
-                                onChange={() => setQuickMajority(k)}
-                              />
-                              {lbl}
-                            </label>
-                          ))}
-                        </div>
-                        {quickYes + quickNo + quickAbs > quorum.presentTotal ? (
-                          <span className="text-xs font-semibold text-ladrillo">
-                            Los votos exceden los presentes
-                          </span>
-                        ) : quickYes + quickNo + quickAbs > 0 ? (
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                              quickVoteEval.passed
-                                ? "bg-marino text-dorado"
-                                : "bg-ladrillo/15 text-ladrillo"
-                            }`}
-                          >
-                            {quickVoteEval.passed ? "✓ Moción aprobada" : "✕ Moción rechazada"}
-                          </span>
-                        ) : null}
-                      </div>
-                      {quickVoteEval.abstentionsExceededHalf ? (
-                        <p className="text-[11px] font-medium text-ladrillo">
-                          Aviso ONU (p. 6): las abstenciones superan el 50% de los posibles votos.
-                        </p>
-                      ) : null}
-                    </section>
-
-                    {/* Modo de Debate (1 clic) */}
-                    <section className="p-6 space-y-3">
-                      <div>
-                        <h3 className="text-lg font-medium text-marino">Modo de Debate</h3>
-                        <p className="text-xs text-marino/65">
-                          {isUn
-                            ? "Caucus de 5 a 25 min o Debate General."
-                            : "Debate Formal / Simple (10–25 min, secundado) o Round Robin (≤1:30)."}
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                        <Input
-                          value={caucusTopicInput}
-                          onChange={(e) => setCaucusTopicInput(e.target.value)}
-                          placeholder="Subtópico opcional"
-                          className="sm:col-span-8 !py-2 !text-xs"
-                        />
-                        <Input
-                          type="number"
-                          min={isUn ? 5 : 10}
-                          max={25}
-                          value={caucusMinutesInput}
-                          onChange={(e) => setCaucusMinutesInput(Number(e.target.value) || 10)}
-                          title="Duración en minutos"
-                          className="sm:col-span-4 !py-2 !text-xs"
-                        />
-                        {!isUn ? (
-                          <>
-                            <Select
-                              value={caucusProposerId}
-                              onChange={(e) => setCaucusProposerId(e.target.value)}
-                              className="sm:col-span-6 !py-1.5 !text-xs"
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap gap-3 text-xs text-marino">
+                              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                                <input
+                                  type="radio"
+                                  name="quickParlMaj"
+                                  checked={quickMajority !== "qualified"}
+                                  onChange={() => setQuickMajority("simple")}
+                                />
+                                Simple (50%+1)
+                              </label>
+                              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                                <input
+                                  type="radio"
+                                  name="quickParlMaj"
+                                  checked={quickMajority === "qualified"}
+                                  onChange={() => setQuickMajority("qualified")}
+                                />
+                                Calificada (3/4)
+                              </label>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => {
+                                  const lbl = quickParlLabel.trim() || "Moción económica en sala";
+                                  const maj =
+                                    quickMajority === "qualified"
+                                      ? "Calificada (3/4)"
+                                      : "Simple (50%+1)";
+                                  setQuickParlLastResult({
+                                    title: lbl,
+                                    passed: true,
+                                    majorityLabel: maj,
+                                  });
+                                  logEvent(
+                                    "Votación Económica",
+                                    `${lbl} → PASA (Aprobada a mano alzada · ${maj}).`
+                                  );
+                                  setQuickParlLabel("");
+                                }}
+                              >
+                                ✓ Pasa
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                onClick={() => {
+                                  const lbl = quickParlLabel.trim() || "Moción económica en sala";
+                                  const maj =
+                                    quickMajority === "qualified"
+                                      ? "Calificada (3/4)"
+                                      : "Simple (50%+1)";
+                                  setQuickParlLastResult({
+                                    title: lbl,
+                                    passed: false,
+                                    majorityLabel: maj,
+                                  });
+                                  logEvent(
+                                    "Votación Económica",
+                                    `${lbl} → NO PASA (Rechazada a mano alzada · ${maj}).`
+                                  );
+                                  setQuickParlLabel("");
+                                }}
+                              >
+                                ✕ No pasa
+                              </Button>
+                            </div>
+                          </div>
+                          {quickParlLastResult ? (
+                            <p
+                              className={`rounded-[10px] px-3 py-2 text-xs font-medium ${
+                                quickParlLastResult.passed
+                                  ? "bg-marino text-dorado"
+                                  : "bg-ladrillo/15 text-ladrillo"
+                              }`}
                             >
-                              {delegations.map((d) => (
-                                <option key={d.id} value={d.id}>
-                                  Propone: {d.name}
-                                </option>
-                              ))}
-                            </Select>
-                            <Select
-                              value={caucusSeconderId}
-                              onChange={(e) => setCaucusSeconderId(e.target.value)}
-                              className="sm:col-span-6 !py-1.5 !text-xs"
-                            >
-                              {delegations.map((d) => (
-                                <option key={d.id} value={d.id}>
-                                  Secunda: {d.name}
-                                </option>
-                              ))}
-                            </Select>
-                            <div className="flex items-center gap-2 sm:col-span-12">
-                              <span className="text-[11px] text-marino/70">Round Robin (seg):</span>
+                              {quickParlLastResult.passed ? "✓ Pasa: " : "✕ No pasa: "}
+                              {quickParlLastResult.title} ({quickParlLastResult.majorityLabel})
+                            </p>
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          <div>
+                            <h3 className="text-lg font-medium text-marino">Votación rápida</h3>
+                            <p className="text-xs text-marino/65">
+                              Se consideran los presentes ({quorum.presentTotal}). Simple: A favor &gt;
+                              En contra.
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-3 gap-3">
+                            <label className="space-y-1">
                               <input
                                 type="number"
-                                min={15}
-                                max={90}
-                                value={roundRobinSecInput}
-                                onChange={(e) =>
-                                  setRoundRobinSecInput(Number(e.target.value) || 60)
-                                }
-                                className="w-16 rounded-[8px] border border-marino/20 bg-crema px-2 py-1 text-xs"
+                                min={0}
+                                max={quorum.presentTotal}
+                                value={quickYes}
+                                onChange={(e) => setQuickYes(Math.max(0, Number(e.target.value) || 0))}
+                                className="tabular-nums w-full rounded-[10px] border border-marino/20 bg-crema px-3 py-2 text-lg font-medium text-marino"
                               />
-                              <Select
-                                value={roundRobinOrder}
-                                onChange={(e) =>
-                                  setRoundRobinOrder(
-                                    e.target.value as "alphabetical" | "clockwise"
-                                  )
-                                }
-                                className="max-w-[160px] !py-1 !text-xs"
-                              >
-                                <option value="alphabetical">Alfabético</option>
-                                <option value="clockwise">Sentido horario</option>
-                              </Select>
-                            </div>
-                          </>
-                        ) : null}
-                      </div>
+                              <span className="block text-xs font-semibold text-marino">✓ A Favor</span>
+                            </label>
+                            <label className="space-y-1">
+                              <input
+                                type="number"
+                                min={0}
+                                max={quorum.presentTotal}
+                                value={quickNo}
+                                onChange={(e) => setQuickNo(Math.max(0, Number(e.target.value) || 0))}
+                                className="tabular-nums w-full rounded-[10px] border border-marino/20 bg-crema px-3 py-2 text-lg font-medium text-marino"
+                              />
+                              <span className="block text-xs font-semibold text-marino">✕ En Contra</span>
+                            </label>
+                            <label className="space-y-1">
+                              <input
+                                type="number"
+                                min={0}
+                                max={quorum.presentTotal}
+                                value={quickAbs}
+                                onChange={(e) => setQuickAbs(Math.max(0, Number(e.target.value) || 0))}
+                                className="tabular-nums w-full rounded-[10px] border border-marino/20 bg-crema px-3 py-2 text-lg font-medium text-marino"
+                              />
+                              <span className="block text-xs font-medium text-marino/75">
+                                ○ Abstenciones
+                              </span>
+                            </label>
+                          </div>
 
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        {isUn ? (
-                          <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap gap-3 text-xs text-marino">
+                              {(
+                                [
+                                  ["simple", "Simple"],
+                                  ["absolute", "Absoluta"],
+                                  ["qualified", "Calificada (2/3)"],
+                                ] as [MajorityKind, string][]
+                              ).map(([k, lbl]) => (
+                                <label key={k} className="inline-flex cursor-pointer items-center gap-1.5">
+                                  <input
+                                    type="radio"
+                                    name="quickMaj"
+                                    checked={quickMajority === k}
+                                    onChange={() => setQuickMajority(k)}
+                                  />
+                                  {lbl}
+                                </label>
+                              ))}
+                            </div>
+                            {quickYes + quickNo + quickAbs > quorum.presentTotal ? (
+                              <span className="text-xs font-semibold text-ladrillo">
+                                Los votos exceden los presentes
+                              </span>
+                            ) : quickYes + quickNo + quickAbs > 0 ? (
+                              <span
+                                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                  quickVoteEval.passed
+                                    ? "bg-marino text-dorado"
+                                    : "bg-ladrillo/15 text-ladrillo"
+                                }`}
+                              >
+                                {quickVoteEval.passed ? "✓ Moción aprobada" : "✕ Moción rechazada"}
+                              </span>
+                            ) : null}
+                          </div>
+                          {quickVoteEval.abstentionsExceededHalf ? (
+                            <p className="text-[11px] font-medium text-ladrillo">
+                              Aviso ONU (p. 6): las abstenciones superan el 50% de los posibles votos.
+                            </p>
+                          ) : null}
+                        </>
+                      )}
+                    </section>
+
+                    {/* Modo de Debate (ONU) o Partes del Parlamento (GP Azul) */}
+                    <section className="p-6 space-y-3">
+                      {isUn ? (
+                        <>
+                          <div>
+                            <h3 className="text-lg font-medium text-marino">Modo de Debate</h3>
+                            <p className="text-xs text-marino/65">
+                              Caucus de 5 a 25 min o Debate General.
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                            <Input
+                              value={caucusTopicInput}
+                              onChange={(e) => setCaucusTopicInput(e.target.value)}
+                              placeholder="Subtópico opcional"
+                              className="sm:col-span-8 !py-2 !text-xs"
+                            />
+                            <Input
+                              type="number"
+                              min={5}
+                              max={25}
+                              value={caucusMinutesInput}
+                              onChange={(e) => setCaucusMinutesInput(Number(e.target.value) || 10)}
+                              title="Duración en minutos"
+                              className="sm:col-span-4 !py-2 !text-xs"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap gap-2 pt-1">
                             <Button
                               type="button"
                               variant="outline"
@@ -2870,39 +3097,44 @@ export function MesaConsole({
                             >
                               Debate General
                             </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openDebateMode("formal_debate")}
-                            >
-                              Debate Formal
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openDebateMode("simple_debate")}
-                            >
-                              Debate Simple
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openDebateMode("round_robin")}
-                            >
-                              Round Robin
-                            </Button>
-                          </>
-                        )}
-                      </div>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div>
+                            <h3 className="text-lg font-medium text-marino">
+                              Partes del Parlamento
+                            </h3>
+                            <p className="text-xs text-marino/65">
+                              Avanza entre etapas en 1 clic; se refleja en vivo en la pantalla de
+                              Proyección.
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                            {PARLIAMENTARY_PHASES.map((ph) => {
+                              const active = parlPhase === ph.key;
+                              return (
+                                <button
+                                  key={ph.key}
+                                  type="button"
+                                  onClick={() => selectParliamentaryPhase(ph.key)}
+                                  title={ph.description}
+                                  className={`cursor-pointer rounded-[12px] border px-3 py-2 text-left text-xs transition-colors ${
+                                    active
+                                      ? "border-marino bg-marino font-semibold text-dorado"
+                                      : "border-marino/15 bg-crema text-marino hover:border-marino/45"
+                                  }`}
+                                >
+                                  <span className="block">{ph.step}. {ph.shortLabel}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
                     </section>
 
-                    {/* N° Sesión (exacto como MUN Manager líneas 648–682) */}
+                    {/* N° Sesión */}
                     <section className="p-6 space-y-3">
                       <div>
                         <h3 className="text-lg font-medium text-marino">
@@ -2914,7 +3146,8 @@ export function MesaConsole({
                           ) : null}
                         </h3>
                         <p className="mt-1 text-xs text-marino/75">
-                          <strong>{committee.name}</strong> · Tópico {activeTopicLetter}:{" "}
+                          <strong>{committee.name}</strong> ·{" "}
+                          {isUn ? `Tópico ${activeTopicLetter}: ` : "Tema: "}
                           <em>{activeTopicTitle}</em>
                         </p>
                       </div>
@@ -2939,12 +3172,14 @@ export function MesaConsole({
                               setSessionStatus(next);
                               setPhaseLabel(
                                 next === "suspended"
-                                  ? "Sesión pospuesta · Espacio no protocolario"
+                                  ? "Moción de Suspensión · Pausa temporal"
                                   : "Sesión reanudada"
                               );
                             }}
                           >
-                            {sessionStatus === "suspended" ? "Reanudar Sesión" : "Posponer Sesión"}
+                            {sessionStatus === "suspended"
+                              ? "Reanudar Parlamento"
+                              : "Suspensión temporal"}
                           </Button>
                         ) : null}
                         <Button
@@ -2954,12 +3189,12 @@ export function MesaConsole({
                           disabled={sessionStatus === "closed"}
                           onClick={closeCurrentSession}
                         >
-                          Cerrar Sesión
+                          {isUn ? "Cerrar Sesión" : "Clausurar Sesión"}
                         </Button>
                       </div>
                     </section>
 
-                    {/* Amonestaciones y Llamadas (acumuladas por comité) */}
+                    {/* Amonestaciones y Llamadas */}
                     <section className="p-6 space-y-3">
                       <div>
                         <h3 className="text-lg font-medium text-marino">
@@ -2968,7 +3203,7 @@ export function MesaConsole({
                         <p className="text-xs text-marino/65">
                           {isUn
                             ? "Por comité · 1ª sin premio · 2ª fuera de sesión · 3ª expulsión."
-                            : "Por comité · 3 llamadas = 1 amonestación automática · 1ª sin premio · 2ª observador 1 sesión · 3ª expulsión."}
+                            : "Orden disciplinario del foro (el Desafuero se tramita aparte por Carpeta + 3/4)."}
                         </p>
                       </div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
@@ -3028,15 +3263,23 @@ export function MesaConsole({
               {!voteOpen && voteRoundsHistory.length === 0 ? (
                 <div className="space-y-4 py-4">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-marino/60">
-                    Votación formal de documento
+                    {isUn ? "Votación formal de documento" : "Votación y Dictamen del Parlamento"}
                   </p>
                   <Input
                     value={voteTitle}
                     onChange={(e) => setVoteTitle(e.target.value)}
-                    placeholder="Título de la resolución o asunto"
+                    placeholder={
+                      isUn
+                        ? "Título de la resolución o asunto"
+                        : "Iniciativa, Punto de Acuerdo o Juicio de Procedencia"
+                    }
                   />
                   <Button type="button" size="lg" onClick={() => beginVoteRound(1)}>
-                    Comenzar con la votación (Ronda 1)
+                    {isUn
+                      ? "Comenzar con la votación (Ronda 1)"
+                      : voteMode === "economic"
+                        ? "Abrir votación económica (Mano alzada)"
+                        : "Abrir votación nominal"}
                   </Button>
                 </div>
               ) : voteOpen && voteMode === "nominal" && nominalQueue.current ? (
@@ -3111,72 +3354,66 @@ export function MesaConsole({
                   ) : null}
                 </div>
               ) : voteOpen && voteMode === "economic" ? (
-                <div className="space-y-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-marino/65">
-                    Votación Económica (mano alzada · Elegibles: {eligibleVoters.length})
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    <label className="text-xs">
-                      A Favor
-                      <Input
-                        type="number"
-                        min={0}
-                        max={eligibleVoters.length}
-                        value={econFor}
-                        onChange={(e) => setEconFor(Number(e.target.value) || 0)}
-                      />
-                    </label>
-                    <label className="text-xs">
-                      En Contra
-                      <Input
-                        type="number"
-                        min={0}
-                        max={eligibleVoters.length}
-                        value={econAgainst}
-                        onChange={(e) => setEconAgainst(Number(e.target.value) || 0)}
-                      />
-                    </label>
-                    <label className="text-xs">
-                      Abstenciones
-                      <Input
-                        type="number"
-                        min={0}
-                        max={eligibleVoters.length}
-                        value={econAbstain}
-                        onChange={(e) => setEconAbstain(Number(e.target.value) || 0)}
-                      />
-                    </label>
+                <div className="space-y-5 py-2">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-marino/65">
+                      Votación Económica (Mano alzada)
+                    </p>
+                    <h3 className="text-lg font-medium text-marino">{voteTitle}</h3>
+                    <p className="text-xs text-marino/75">
+                      {effectiveVoteMajority === "qualified" ? (
+                        <>
+                          Requiere <strong>Mayoría Calificada (3/4 partes)</strong>:{" "}
+                          <strong className="tabular-nums text-marino">
+                            {quorum.qualifiedRequired}
+                          </strong>{" "}
+                          de {eligibleVoters.length || quorum.presentTotal} senadores.
+                        </>
+                      ) : (
+                        <>
+                          Requiere <strong>Mayoría Simple (50% + 1)</strong>:{" "}
+                          <strong className="tabular-nums text-marino">
+                            {quorum.simpleRequired ?? quorum.absoluteHalfPlusOne}
+                          </strong>{" "}
+                          de {eligibleVoters.length || quorum.presentTotal} senadores.
+                        </>
+                      )}
+                    </p>
+                    {voteSubject === "desafuero" ? (
+                      <p className="text-[11px] font-semibold text-ladrillo">
+                        Juicio de Procedencia (Desafuero): Mayoría Calificada (3/4) obligatoria.
+                      </p>
+                    ) : null}
                   </div>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      const synth: BallotRecord[] = [];
-                      let idx = 0;
-                      for (let i = 0; i < econFor && idx < eligibleVoters.length; i += 1, idx += 1)
-                        synth.push({ delegationId: eligibleVoters[idx].id, choice: "for" });
-                      for (
-                        let i = 0;
-                        i < econAgainst && idx < eligibleVoters.length;
-                        i += 1, idx += 1
-                      )
-                        synth.push({ delegationId: eligibleVoters[idx].id, choice: "against" });
-                      for (
-                        let i = 0;
-                        i < econAbstain && idx < eligibleVoters.length;
-                        i += 1, idx += 1
-                      )
-                        synth.push({ delegationId: eligibleVoters[idx].id, choice: "abstain" });
-                      finalizeCurrentRoundSnapshot(synth, liveVoteEval);
-                    }}
-                  >
-                    Cerrar y dictaminar resultado
-                  </Button>
+
+                  <p className="text-xs text-marino/70">
+                    Al ser a mano alzada, registra directamente el dictamen de la Presidencia:
+                  </p>
+
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={() => resolveEconomicHandRaiseVote(true)}
+                    >
+                      ✓ Pasa (Dictamen: Aprobada)
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="lg"
+                      onClick={() => resolveEconomicHandRaiseVote(false)}
+                    >
+                      ✕ No pasa (Dictamen: Rechazada)
+                    </Button>
+                  </div>
                 </div>
               ) : latestRound ? (
                 <div className="space-y-4 py-2">
                   <p className="text-xs uppercase tracking-[0.12em] text-marino/65">
-                    Resultados {latestRound.definitive ? "finales" : "parciales"} · Ronda{" "}
-                    {latestRound.roundNo}
+                    {latestRound.economicHandRaise
+                      ? `Dictamen de la Presidencia · ${latestRound.majoritySnapshot ?? ""}`
+                      : `Resultados ${latestRound.definitive ? "finales" : "parciales"} · Ronda ${latestRound.roundNo}`}
                   </p>
                   <h3
                     className={`text-xl font-semibold ${
@@ -3185,8 +3422,10 @@ export function MesaConsole({
                   >
                     {latestRound.result === "vetoed"
                       ? `Vetado por ${latestRound.vetoedBy.join(", ")}`
-                      : latestRound.autoApprovedUnanimous
-                        ? "Aprobado automáticamente por unanimidad (1ª ronda)"
+                      : !isUn
+                        ? latestRound.result === "approved"
+                          ? "Dictamen: Propuesta APROBADA."
+                          : "Dictamen: Propuesta RECHAZADA."
                         : latestRound.result === "approved"
                           ? latestRound.definitive
                             ? "La resolución ha sido aprobada."
@@ -3207,9 +3446,9 @@ export function MesaConsole({
                       variant="outline"
                       onClick={() => beginVoteRound(latestRound.roundNo)}
                     >
-                      Reiniciar Ronda
+                      {isUn ? "Reiniciar Ronda" : "Nueva votación"}
                     </Button>
-                    {latestRound.roundNo < 3 && !latestRound.autoApprovedUnanimous ? (
+                    {isUn && latestRound.roundNo < 3 ? (
                       <Button
                         type="button"
                         onClick={() => beginVoteRound((latestRound.roundNo + 1) as 2 | 3)}
@@ -3217,207 +3456,329 @@ export function MesaConsole({
                         Siguiente Ronda →
                       </Button>
                     ) : null}
+                    {!isUn && sessionStatus !== "closed" ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setParlPhase("adjournment");
+                          closeCurrentSession();
+                        }}
+                      >
+                        Clausurar Sesión
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
             </section>
 
-            {/* Configuración de la ronda (exacto como MUN Manager líneas 1046–1101) */}
+            {/* Configuración de la ronda */}
             <section className="rounded-[22px] border border-marino/12 bg-crema-elevada p-6 space-y-4 text-xs">
-              <h3 className="text-base font-medium text-marino">Configuración de la ronda</h3>
+              <h3 className="text-base font-medium text-marino">
+                {isUn ? "Configuración de la ronda" : "Configuración de la votación"}
+              </h3>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Select
                   value={voteSubject}
-                  onChange={(e) => setVoteSubject(e.target.value as VoteSubjectType)}
+                  onChange={(e) => {
+                    const next = e.target.value as VoteSubjectType;
+                    setVoteSubject(next);
+                    if (!isUn && next === "desafuero") {
+                      setVoteMajority("qualified");
+                    }
+                  }}
                   className="!py-2 !text-xs"
                 >
-                  <option value="resolution">Resolución / Anteproyecto</option>
-                  <option value="amendment">Enmienda</option>
-                  <option value="motion">Moción</option>
+                  {isUn ? (
+                    <>
+                      <option value="resolution">Resolución / Anteproyecto</option>
+                      <option value="amendment">Enmienda</option>
+                      <option value="motion">Moción</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="initiative">Iniciativa de ley</option>
+                      <option value="point_of_agreement">Punto de Acuerdo</option>
+                      <option value="motion">Moción parlamentaria</option>
+                      <option value="desafuero">Juicio de Procedencia (Desafuero · 3/4)</option>
+                    </>
+                  )}
                 </Select>
                 <Select
                   value={voteMode}
                   onChange={(e) => setVoteMode(e.target.value as VoteMode)}
                   className="!py-2 !text-xs"
                 >
-                  <option value="nominal">Votación Nominal</option>
-                  {!isUn ? <option value="economic">Votación Económica</option> : null}
+                  {!isUn ? (
+                    <>
+                      <option value="economic">Votación Económica (Mano alzada)</option>
+                      <option value="nominal">Votación Nominal (por senador)</option>
+                    </>
+                  ) : (
+                    <option value="nominal">Votación Nominal</option>
+                  )}
                 </Select>
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 text-marino">
-                <input
-                  type="checkbox"
-                  checked={voteDefinitive}
-                  onChange={(e) => setVoteDefinitive(e.target.checked)}
-                />
-                Ronda definitiva
-              </label>
+              {isUn ? (
+                <label className="flex cursor-pointer items-center gap-2 text-marino">
+                  <input
+                    type="checkbox"
+                    checked={voteDefinitive}
+                    onChange={(e) => setVoteDefinitive(e.target.checked)}
+                  />
+                  Ronda definitiva
+                </label>
+              ) : null}
 
               <div className="space-y-1.5 border-t border-marino/10 pt-3">
                 <p className="font-semibold text-marino">
                   Mayoría a utilizar{" "}
                   <span className="font-normal text-marino/70">
                     (
-                    {liveVoteEval.thresholdRequired !== null
-                      ? `necesarios: ${liveVoteEval.thresholdRequired}`
-                      : "A favor > En contra"}
+                    {isUn
+                      ? liveVoteEval.thresholdRequired !== null
+                        ? `necesarios: ${liveVoteEval.thresholdRequired}`
+                        : "A favor > En contra"
+                      : effectiveVoteMajority === "qualified"
+                        ? `3/4 partes: ${quorum.qualifiedRequired}`
+                        : `50% + 1: ${quorum.simpleRequired ?? quorum.absoluteHalfPlusOne}`}
                     )
                   </span>
                 </p>
-                {(
-                  [
-                    ["simple", "Mayoría Simple (A favor > En contra)"],
-                    ["absolute", "Mayoría Absoluta (50% + 1)"],
-                    ["qualified", "Mayoría Calificada (2/3)"],
-                  ] as [MajorityKind, string][]
-                ).map(([k, lbl]) => (
-                  <label key={k} className="flex cursor-pointer items-center gap-2 text-marino">
-                    <input
-                      type="radio"
-                      name="formalMaj"
-                      checked={voteMajority === k}
-                      onChange={() => setVoteMajority(k)}
-                    />
-                    {lbl}
-                  </label>
-                ))}
+                {isUn ? (
+                  (
+                    [
+                      ["simple", "Mayoría Simple (A favor > En contra)"],
+                      ["absolute", "Mayoría Absoluta (50% + 1)"],
+                      ["qualified", "Mayoría Calificada (2/3)"],
+                    ] as [MajorityKind, string][]
+                  ).map(([k, lbl]) => (
+                    <label key={k} className="flex cursor-pointer items-center gap-2 text-marino">
+                      <input
+                        type="radio"
+                        name="formalMaj"
+                        checked={voteMajority === k}
+                        onChange={() => setVoteMajority(k)}
+                      />
+                      {lbl}
+                    </label>
+                  ))
+                ) : (
+                  <>
+                    <label className="flex cursor-pointer items-center gap-2 text-marino">
+                      <input
+                        type="radio"
+                        name="formalMaj"
+                        disabled={voteSubject === "desafuero"}
+                        checked={effectiveVoteMajority === "simple"}
+                        onChange={() => setVoteMajority("simple")}
+                      />
+                      Mayoría Simple (50% + 1)
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 text-marino">
+                      <input
+                        type="radio"
+                        name="formalMaj"
+                        checked={effectiveVoteMajority === "qualified"}
+                        onChange={() => setVoteMajority("qualified")}
+                      />
+                      Mayoría Calificada (3/4 partes — obligatoria en Desafuero)
+                    </label>
+                  </>
+                )}
               </div>
 
-              <div className="space-y-1.5 border-t border-marino/10 pt-3">
-                <p className="font-semibold text-marino">Opciones de Voto</p>
-                <label className="flex cursor-pointer items-center gap-2 text-marino">
-                  <input
-                    type="checkbox"
-                    checked={permitirDae}
-                    onChange={(e) => setPermitirDae(e.target.checked)}
-                  />
-                  Permitir derecho a explicación ({isUn ? "Ronda 1" : "Ronda 1 y 2"})
-                </label>
-                <label className="flex cursor-pointer items-center gap-2 text-marino">
-                  <input
-                    type="checkbox"
-                    checked={permitirAbs}
-                    disabled={voteRound === 3}
-                    onChange={(e) => setPermitirAbs(e.target.checked)}
-                  />
-                  Permitir abstenciones
-                </label>
-                <label className="flex cursor-pointer items-center gap-2 text-marino">
-                  <input
-                    type="checkbox"
-                    checked={permitirPass}
-                    disabled={voteRound === 3}
-                    onChange={(e) => setPermitirPass(e.target.checked)}
-                  />
-                  Permitir pasar de turno para votar al final de la ronda
-                </label>
-                {vetoConfigured ? (
+              {isUn || voteMode === "nominal" ? (
+                <div className="space-y-1.5 border-t border-marino/10 pt-3">
+                  <p className="font-semibold text-marino">Opciones de Voto</p>
                   <label className="flex cursor-pointer items-center gap-2 text-marino">
                     <input
                       type="checkbox"
-                      checked={voteVetoEnabled}
-                      onChange={(e) => setVoteVetoEnabled(e.target.checked)}
+                      checked={permitirDae}
+                      onChange={(e) => setPermitirDae(e.target.checked)}
                     />
-                    Derecho a veto (Consejo de Seguridad)
+                    Permitir derecho a explicación (Ronda 1)
                   </label>
-                ) : null}
-              </div>
+                  <label className="flex cursor-pointer items-center gap-2 text-marino">
+                    <input
+                      type="checkbox"
+                      checked={permitirAbs}
+                      disabled={voteRound === 3}
+                      onChange={(e) => setPermitirAbs(e.target.checked)}
+                    />
+                    Permitir abstenciones
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-marino">
+                    <input
+                      type="checkbox"
+                      checked={permitirPass}
+                      disabled={voteRound === 3}
+                      onChange={(e) => setPermitirPass(e.target.checked)}
+                    />
+                    Permitir pasar de turno para votar al final de la ronda
+                  </label>
+                  {vetoConfigured ? (
+                    <label className="flex cursor-pointer items-center gap-2 text-marino">
+                      <input
+                        type="checkbox"
+                        checked={voteVetoEnabled}
+                        onChange={(e) => setVoteVetoEnabled(e.target.checked)}
+                      />
+                      Derecho a veto (Consejo de Seguridad)
+                    </label>
+                  ) : null}
+                </div>
+              ) : null}
             </section>
           </div>
 
-          {/* Columna Derecha (7 cols): ESTA RONDA + Rondas apiladas */}
+          {/* Columna Derecha (7 cols): ESTA RONDA / DICTAMEN + Historial */}
           <div className="space-y-5 lg:col-span-7">
             <section className="grid grid-cols-1 gap-4 rounded-[22px] bg-marino p-6 text-center text-crema sm:grid-cols-12 sm:items-center">
-              <div className="sm:col-span-3 sm:text-left">
+              <div className="sm:col-span-4 sm:text-left">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-dorado">
-                  Esta ronda
+                  {voteMode === "economic" ? "Votación Económica" : "Esta ronda"}
                 </p>
                 <p className="mt-1 text-xs text-crema/75">
-                  Ronda {voteRound}
-                  {voteDefinitive ? " · Definitiva" : ""}
+                  {voteMode === "economic"
+                    ? effectiveVoteMajority === "qualified"
+                      ? "Mayoría Calificada (3/4)"
+                      : "Mayoría Simple (50%+1)"
+                    : `Ronda ${voteRound}${voteDefinitive ? " · Definitiva" : ""}`}
                 </p>
                 <p className="mt-0.5 text-[11px] text-crema/60">
-                  Restantes: {voteOpen ? nominalQueue.remaining.length : 0}
+                  {voteMode === "economic"
+                    ? `Elegibles en pleno: ${eligibleVoters.length || quorum.presentTotal}`
+                    : `Restantes: ${voteOpen ? nominalQueue.remaining.length : 0}`}
                 </p>
               </div>
-              <div className="grid grid-cols-3 gap-3 sm:col-span-9">
-                <div className="rounded-[14px] bg-dorado p-3 text-marino">
-                  <p className="tabular-nums text-3xl font-semibold">{liveVoteEval.votesFor}</p>
-                  <p className="text-[11px] font-bold uppercase">✓ A Favor</p>
+              {voteMode === "economic" ? (
+                <div className="grid grid-cols-2 gap-3 sm:col-span-8">
+                  <div className="rounded-[14px] border border-crema/15 bg-marino-elevado p-3.5">
+                    <p className="text-[10px] uppercase tracking-[0.1em] text-crema/65">
+                      Umbral requerido
+                    </p>
+                    <p className="tabular-nums mt-1 text-2xl font-semibold text-dorado">
+                      {effectiveVoteMajority === "qualified"
+                        ? quorum.qualifiedRequired
+                        : quorum.simpleRequired ?? quorum.absoluteHalfPlusOne}
+                    </p>
+                  </div>
+                  <div className="rounded-[14px] border border-crema/15 bg-marino-elevado p-3.5">
+                    <p className="text-[10px] uppercase tracking-[0.1em] text-crema/65">Estado</p>
+                    <p className="mt-1 text-sm font-semibold text-crema">
+                      {voteOpen
+                        ? "Mano alzada abierta"
+                        : latestRound
+                          ? latestRound.result === "approved"
+                            ? "✓ Aprobada"
+                            : "✕ Rechazada"
+                          : "En espera"}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-[14px] border-2 border-crema/50 bg-marino-elevado p-3 text-crema">
-                  <p className="tabular-nums text-3xl font-semibold">{liveVoteEval.votesAgainst}</p>
-                  <p className="text-[11px] font-bold uppercase">✕ En Contra</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-3 sm:col-span-8">
+                  <div className="rounded-[14px] bg-dorado p-3 text-marino">
+                    <p className="tabular-nums text-3xl font-semibold">{liveVoteEval.votesFor}</p>
+                    <p className="text-[11px] font-bold uppercase">✓ A Favor</p>
+                  </div>
+                  <div className="rounded-[14px] border-2 border-crema/50 bg-marino-elevado p-3 text-crema">
+                    <p className="tabular-nums text-3xl font-semibold">{liveVoteEval.votesAgainst}</p>
+                    <p className="text-[11px] font-bold uppercase">✕ En Contra</p>
+                  </div>
+                  <div className="rounded-[14px] border border-dashed border-crema/35 p-3 text-crema/85">
+                    <p className="tabular-nums text-3xl font-light">{liveVoteEval.votesAbstain}</p>
+                    <p className="text-[11px] uppercase">○ Abst.</p>
+                  </div>
                 </div>
-                <div className="rounded-[14px] border border-dashed border-crema/35 p-3 text-crema/85">
-                  <p className="tabular-nums text-3xl font-light">{liveVoteEval.votesAbstain}</p>
-                  <p className="text-[11px] uppercase">○ Abst.</p>
-                </div>
-              </div>
+              )}
             </section>
 
-            {voteRoundsHistory.map((r) => (
+            {voteRoundsHistory.map((r, idx) => (
               <article
-                key={r.roundNo}
+                key={`${r.roundNo}-${idx}`}
                 className="rounded-[20px] border border-marino/12 bg-crema-elevada p-5 space-y-4"
               >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-medium text-marino">
-                    Ronda {r.roundNo} {r.definitive ? "(Definitiva)" : ""}
-                  </h3>
-                  <span className="rounded-full bg-marino px-3 py-0.5 text-[11px] font-semibold uppercase text-dorado">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-medium text-marino">
+                      {r.economicHandRaise
+                        ? r.titleSnapshot ?? "Votación Económica"
+                        : `Ronda ${r.roundNo} ${r.definitive ? "(Definitiva)" : ""}`}
+                    </h3>
+                    {r.economicHandRaise && r.majoritySnapshot ? (
+                      <p className="text-[11px] text-marino/65">
+                        Mano alzada · {r.majoritySnapshot}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-0.5 text-[11px] font-semibold uppercase ${
+                      r.result === "approved"
+                        ? "bg-marino text-dorado"
+                        : "bg-ladrillo text-crema"
+                    }`}
+                  >
                     {r.result === "vetoed"
                       ? "Vetada"
                       : r.result === "approved"
-                        ? "Aprobada"
-                        : "Rechazada"}
+                        ? r.economicHandRaise
+                          ? "Dictamen: Pasa (Aprobada)"
+                          : "Aprobada"
+                        : r.economicHandRaise
+                          ? "Dictamen: No pasa (Rechazada)"
+                          : "Rechazada"}
                   </span>
                 </div>
-                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-                  <div>
-                    <p className="mb-1.5 font-semibold text-marino">A Favor ({r.yes.length})</p>
-                    <div className="flex flex-wrap gap-1">
-                      {r.yes.map((id) => (
-                        <span
-                          key={id}
-                          className="rounded-full bg-dorado/30 px-2.5 py-0.5 text-[11px] text-marino"
-                        >
-                          {delegationById.get(id)?.name}
-                        </span>
-                      ))}
+                {!r.economicHandRaise ? (
+                  <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                    <div>
+                      <p className="mb-1.5 font-semibold text-marino">A Favor ({r.yes.length})</p>
+                      <div className="flex flex-wrap gap-1">
+                        {r.yes.map((id) => (
+                          <span
+                            key={id}
+                            className="rounded-full bg-dorado/30 px-2.5 py-0.5 text-[11px] text-marino"
+                          >
+                            {delegationById.get(id)?.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="mb-1.5 font-semibold text-marino">En Contra ({r.no.length})</p>
+                      <div className="flex flex-wrap gap-1">
+                        {r.no.map((id) => (
+                          <span
+                            key={id}
+                            className="rounded-full border border-marino/35 px-2.5 py-0.5 text-[11px] text-marino"
+                          >
+                            {delegationById.get(id)?.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="mb-1.5 font-semibold text-marino/75">
+                        Abstención ({r.abstain.length})
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {r.abstain.map((id) => (
+                          <span
+                            key={id}
+                            className="rounded-full border border-dashed border-marino/30 px-2.5 py-0.5 text-[11px] text-marino/75"
+                          >
+                            {delegationById.get(id)?.name}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                  <div>
-                    <p className="mb-1.5 font-semibold text-marino">En Contra ({r.no.length})</p>
-                    <div className="flex flex-wrap gap-1">
-                      {r.no.map((id) => (
-                        <span
-                          key={id}
-                          className="rounded-full border border-marino/35 px-2.5 py-0.5 text-[11px] text-marino"
-                        >
-                          {delegationById.get(id)?.name}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <p className="mb-1.5 font-semibold text-marino/75">
-                      Abstención ({r.abstain.length})
-                    </p>
-                    <div className="flex flex-wrap gap-1">
-                      {r.abstain.map((id) => (
-                        <span
-                          key={id}
-                          className="rounded-full border border-dashed border-marino/30 px-2.5 py-0.5 text-[11px] text-marino/75"
-                        >
-                          {delegationById.get(id)?.name}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                ) : null}
               </article>
             ))}
 
@@ -3463,6 +3824,7 @@ export function MesaConsole({
       ===================================================================== */}
       {tab === "estadisticas" ? (
         <MesaEstadisticasPanel
+          engine={committee.engine}
           delegations={delegations}
           sessions={sessions}
           currentSessionNumber={currentSessionNumber}
@@ -3644,7 +4006,9 @@ export function MesaConsole({
             <div className="rounded-[20px] border border-marino/12 bg-crema-elevada p-5 space-y-3 lg:col-span-7">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold uppercase tracking-[0.1em] text-marino">
-                  Padrón de delegaciones ({delegations.length})
+                  {isUn
+                    ? `Padrón de delegaciones (${delegations.length})`
+                    : `Padrón de senadores / legisladores (${delegations.length})`}
                 </h3>
                 <Link
                   href={`/mun/${committee.slug}/documentos`}

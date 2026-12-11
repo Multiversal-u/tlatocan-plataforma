@@ -9,7 +9,7 @@ const ADMIN_TABS = [
   { href: "/admin/miembros", label: "Miembros y KPIs" },
   { href: "/admin/solicitudes", label: "Solicitudes al club" },
   { href: "/admin/externos", label: "Externos MUN" },
-  { href: "/admin/comites", label: "Comités MUN y Plenario" },
+  { href: "/admin/comites", label: "Comités MUN y Parlamentario" },
   { href: "/admin/archivo", label: "Bóveda y oficios" },
   { href: "/dia-a-dia", label: "Gestión Día a día" },
   { href: "/dia-a-dia/pase-de-lista", label: "Pase de lista" },

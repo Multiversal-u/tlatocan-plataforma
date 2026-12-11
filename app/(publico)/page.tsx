@@ -206,23 +206,23 @@ export default function LandingPage() {
               </ul>
             </article>
 
-            {/* Columna desplazada hacia abajo: Plenario / Cámara de Diputados */}
+            {/* Columna desplazada hacia abajo: Protocolo Parlamentario / Cámara de Senadores */}
             <article className="lg:col-span-4 lg:pt-16">
               <div className="rounded-[24px] border border-marino/15 bg-crema p-8">
                 <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/70">
-                  Parlamentario · Cámara de Diputados
+                  Parlamentario · Cámara de Senadores
                 </span>
                 <h3 className="mt-2 text-4xl font-extralight text-marino">
-                  Plenario
+                  Parlamento
                 </h3>
 
                 <ul className="mt-7 space-y-4">
                   {[
-                    "Debate formal y debate simple (10 a 25 min, secundado)",
-                    "Round robin posterior a crisis (máximo 1:30)",
-                    "Comité de escritura con Oficial de Conferencias",
-                    "Notas diplomáticas, derechos y sanciones automáticas",
-                    "Votación económica o nominal con aprobación unánime en 1ª ronda",
+                    "Juramento, presentación de iniciativa y 1ª ronda (A favor / En contra)",
+                    "Réplicas, contrarréplicas y preguntas parlamentarias",
+                    "13 mociones que pueden interrumpir al orador en cualquier momento",
+                    "Desafuero con carpeta previa y mayoría calificada obligatoria (3/4)",
+                    "Votación económica a mano alzada (50% + 1), dictamen y clausura",
                   ].map((line) => (
                     <li
                       key={line}

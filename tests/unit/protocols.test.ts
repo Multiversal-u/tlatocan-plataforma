@@ -7,6 +7,7 @@ import {
   evaluateVote,
   getEligibleVoters,
   halfPlusOne,
+  threeQuarters,
   twoThirds,
   validateBallot,
 } from "@/lib/protocols/shared/calculations";
@@ -17,9 +18,9 @@ import {
   validateUnCaucus,
 } from "@/lib/protocols/un/engine";
 import {
-  validateExtraordinaryQuestions,
-  validatePlenaryDebate,
-  validateRoundRobin,
+  formatDesafueroFormula,
+  validateAllusionChain,
+  validateDesafueroSubmission,
 } from "@/lib/protocols/plenary/engine";
 import type { DelegationRecord, AttendanceRecord } from "@/lib/protocols/shared/types";
 
@@ -42,13 +43,17 @@ const allPresentVoting: AttendanceRecord[] = [
 ];
 
 describe("Cálculos base de quórum y mayorías", () => {
-  it("calcula 50%+1 y 2/3 correctamente", () => {
+  it("calcula 50%+1, 2/3 (ONU) y 3/4 (Parlamentario) correctamente", () => {
     expect(halfPlusOne(15)).toBe(8);
     expect(halfPlusOne(14)).toBe(8);
     expect(halfPlusOne(10)).toBe(6);
     expect(twoThirds(15)).toBe(10);
     expect(twoThirds(12)).toBe(8);
     expect(twoThirds(5)).toBe(4);
+    expect(threeQuarters(12)).toBe(9);
+    expect(threeQuarters(10)).toBe(8);
+    expect(threeQuarters(15)).toBe(12);
+    expect(threeQuarters(8)).toBe(6);
   });
 
   it("calcula quórum y excluye observadores de presentes con derecho a voto en ONU", () => {
@@ -63,15 +68,42 @@ describe("Cálculos base de quórum y mayorías", () => {
     expect(m.quorumRequired).toBe(4);
     expect(m.hasQuorum).toBe(true);
     expect(m.qualifiedTwoThirds).toBe(4); // ceil(2/3 * 5)
+    expect(m.qualifiedLabel).toBe("2/3");
+    expect(m.simpleRequired).toBeNull();
     expect(m.absoluteHalfPlusOne).toBe(3);
+  });
+
+  it("calcula Mayoría Simple (50%+1) y Calificada (3/4) en Protocolo Parlamentario", () => {
+    const senators: DelegationRecord[] = Array.from({ length: 12 }, (_, idx) => ({
+      id: `sen-${idx + 1}`,
+      name: `Senador ${idx + 1}`,
+      delegationType: "member",
+      standing: "active",
+      awardIneligible: false,
+    }));
+    const att: AttendanceRecord[] = senators.map((s) => ({
+      delegationId: s.id,
+      status: "present_voting",
+    }));
+
+    const m = computeQuorumAndMajorities({
+      engine: "plenary",
+      delegations: senators,
+      attendance: att,
+      establishedTotal: 12,
+    });
+    expect(m.quorumRequired).toBe(7); // 50%+1 de 12
+    expect(m.simpleRequired).toBe(7); // 50%+1 de 12
+    expect(m.qualifiedRequired).toBe(9); // 3/4 de 12
+    expect(m.qualifiedLabel).toBe("3/4");
   });
 });
 
-describe("Reglas de votación ONU y Plenario", () => {
-  it("Mayoría Simple (Plenario y ONU): aprueba si A favor > En contra sin considerar total ni abstenciones", () => {
+describe("Reglas de votación ONU y Parlamentario", () => {
+  it("Protocolo ONU — Mayoría Simple aprueba si A favor > En contra sin abstenciones", () => {
     const eligible = sampleDelegations.slice(0, 5);
     const res = evaluateVote({
-      engine: "plenary",
+      engine: "un",
       subjectType: "motion",
       majorityKind: "simple",
       roundNo: 1,
@@ -83,16 +115,86 @@ describe("Reglas de votación ONU y Plenario", () => {
         { delegationId: "br", choice: "abstain" },
         { delegationId: "jp", choice: "abstain" },
       ],
-      establishedTotal: 10,
     });
     expect(res.result).toBe("approved");
-    expect(res.passed).toBe(true);
     expect(res.thresholdRequired).toBeNull();
   });
 
-  it("Mayoría Calificada y Absoluta: las abstenciones sí cuentan en la base", () => {
+  it("Protocolo Parlamentario — Mayoría Simple es 50%+1 y Calificada es 3/4", () => {
+    const senators: DelegationRecord[] = Array.from({ length: 8 }, (_, i) => ({
+      id: `s${i + 1}`,
+      name: `Senador ${i + 1}`,
+      delegationType: "member",
+      standing: "active",
+      awardIneligible: false,
+    }));
+
+    // Simple de 8 = 5 (50%+1): con 4 a favor NO pasa
+    const simpleFail = evaluateVote({
+      engine: "plenary",
+      subjectType: "initiative",
+      majorityKind: "simple",
+      roundNo: 1,
+      eligibleDelegations: senators,
+      ballots: [
+        { delegationId: "s1", choice: "for" },
+        { delegationId: "s2", choice: "for" },
+        { delegationId: "s3", choice: "for" },
+        { delegationId: "s4", choice: "for" },
+        { delegationId: "s5", choice: "against" },
+        { delegationId: "s6", choice: "against" },
+        { delegationId: "s7", choice: "abstain" },
+        { delegationId: "s8", choice: "abstain" },
+      ],
+    });
+    expect(simpleFail.thresholdRequired).toBe(5);
+    expect(simpleFail.result).toBe("rejected");
+
+    // Desafuero: SIEMPRE fuerza Mayoría Calificada (3/4 de 8 = 6) incluso si se pasa 'simple'
+    const desafueroFail = evaluateVote({
+      engine: "plenary",
+      subjectType: "desafuero",
+      majorityKind: "simple",
+      roundNo: 1,
+      eligibleDelegations: senators,
+      ballots: [
+        { delegationId: "s1", choice: "for" },
+        { delegationId: "s2", choice: "for" },
+        { delegationId: "s3", choice: "for" },
+        { delegationId: "s4", choice: "for" },
+        { delegationId: "s5", choice: "for" },
+        { delegationId: "s6", choice: "against" },
+        { delegationId: "s7", choice: "against" },
+        { delegationId: "s8", choice: "against" },
+      ],
+    });
+    expect(desafueroFail.majorityKind).toBe("qualified");
+    expect(desafueroFail.thresholdRequired).toBe(6);
+    expect(desafueroFail.result).toBe("rejected");
+
+    // Con 6 de 8 (3/4 exacto) el desafuero SÍ se aprueba
+    const desafueroPass = evaluateVote({
+      engine: "plenary",
+      subjectType: "desafuero",
+      majorityKind: "qualified",
+      roundNo: 1,
+      eligibleDelegations: senators,
+      ballots: [
+        { delegationId: "s1", choice: "for" },
+        { delegationId: "s2", choice: "for" },
+        { delegationId: "s3", choice: "for" },
+        { delegationId: "s4", choice: "for" },
+        { delegationId: "s5", choice: "for" },
+        { delegationId: "s6", choice: "for" },
+        { delegationId: "s7", choice: "against" },
+        { delegationId: "s8", choice: "against" },
+      ],
+    });
+    expect(desafueroPass.result).toBe("approved");
+  });
+
+  it("ONU — Mayoría Calificada (2/3) y Absoluta (50%+1): las abstenciones sí cuentan en la base", () => {
     const eligible = sampleDelegations.slice(0, 5);
-    // Con 5 elegibles: 2/3 = 4. Si hay 3 a favor, 0 en contra y 2 abstenciones -> RECHAZADA
     const res = evaluateVote({
       engine: "un",
       subjectType: "resolution",
@@ -111,7 +213,7 @@ describe("Reglas de votación ONU y Plenario", () => {
     expect(res.result).toBe("rejected");
   });
 
-  it("Derecho a veto: bloquea resoluciones en Consejo de Seguridad pero NO mociones de procedimiento", () => {
+  it("Derecho a veto: bloquea resoluciones en Consejo de Seguridad pero NO mociones", () => {
     const eligible = sampleDelegations.slice(0, 5);
     const resResolution = evaluateVote({
       engine: "un",
@@ -148,27 +250,10 @@ describe("Reglas de votación ONU y Plenario", () => {
     expect(resMotion.vetoed).toBe(false);
   });
 
-  it("Plenario: unanimidad a favor en 1ª ronda aprueba automáticamente el proyecto", () => {
-    const eligible = sampleDelegations.slice(0, 5);
-    const res = evaluateVote({
-      engine: "plenary",
-      subjectType: "resolution",
-      majorityKind: "qualified",
-      roundNo: 1,
-      eligibleDelegations: eligible,
-      ballots: eligible.map((d) => ({ delegationId: d.id, choice: "for" })),
-      totalCommitteeDelegations: 5,
-    });
-    expect(res.autoApprovedUnanimous).toBe(true);
-    expect(res.result).toBe("approved");
-  });
-
-  it("Rondas 1, 2 y 3: valida derecho a explicación (R1 ONU; R1-R2 Plenario) y exclusión de abstenciones en ronda 3", () => {
+  it("Rondas 1, 2 y 3: valida derecho a explicación en R1 y exclusión de abstenciones en R3", () => {
     expect(validateBallot({ engine: "un", roundNo: 1, choice: "for", explanationRight: true }).valid).toBe(true);
     expect(validateBallot({ engine: "un", roundNo: 1, choice: "abstain", explanationRight: true }).valid).toBe(false);
     expect(validateBallot({ engine: "un", roundNo: 2, choice: "for", explanationRight: true }).valid).toBe(false);
-    expect(validateBallot({ engine: "plenary", roundNo: 2, choice: "for", explanationRight: true }).valid).toBe(true);
-    expect(validateBallot({ engine: "plenary", roundNo: 3, choice: "for", explanationRight: true }).valid).toBe(false);
     expect(validateBallot({ roundNo: 3, choice: "abstain" }).valid).toBe(false);
     expect(validateBallot({ roundNo: 3, choice: "against" }).valid).toBe(true);
   });
@@ -192,7 +277,7 @@ describe("Reglas de votación ONU y Plenario", () => {
     expect(res.abstentionsExceededHalf).toBe(true);
   });
 
-  it("Observadores votan mociones pero quedan excluidos de documentos oficiales y Ronda 3", () => {
+  it("Observadores votan mociones pero quedan excluidos de resoluciones, iniciativas y desafueros", () => {
     const motionVoters = getEligibleVoters({
       delegations: sampleDelegations,
       attendance: allPresentVoting,
@@ -204,15 +289,15 @@ describe("Reglas de votación ONU y Plenario", () => {
     const resVoters = getEligibleVoters({
       delegations: sampleDelegations,
       attendance: allPresentVoting,
-      subjectType: "resolution",
-      roundNo: 3,
+      subjectType: "desafuero",
+      roundNo: 1,
     });
     expect(resVoters.some((d) => d.id === "va")).toBe(false);
   });
 
-  it("Cola nominal alfabética con Pasar mueve la delegación al final de la ronda", () => {
+  it("Cola nominal alfabética con Pasar mueve la representación al final de la ronda", () => {
     const q = computeNominalQueue({
-      eligibleDelegations: sampleDelegations.slice(0, 3), // Brasil? no: us, fr, mx -> Estados Unidos, Francia, México
+      eligibleDelegations: sampleDelegations.slice(0, 3),
       ballots: [{ delegationId: "us", choice: "pass" }],
       passedOrder: ["us"],
     });
@@ -221,8 +306,53 @@ describe("Reglas de votación ONU y Plenario", () => {
   });
 });
 
-describe("Sanciones, Caucus, Lista de Oradores y Flujo Documental", () => {
-  it("Plenario: 3 llamadas de atención generan 1 amonestación automática (sin premio); 2ª observador; 3ª expulsión", () => {
+describe("Reglas específicas de Protocolo Parlamentario y ONU", () => {
+  it("Parlamentario — Alusiones personales: permite 1er y 2º nivel pero bloquea 3er nivel", () => {
+    expect(validateAllusionChain(0).allowed).toBe(true);
+    expect(validateAllusionChain(0).nextDepth).toBe(1);
+    expect(validateAllusionChain(1).allowed).toBe(true);
+    expect(validateAllusionChain(1).nextDepth).toBe(2);
+    const third = validateAllusionChain(2);
+    expect(third.allowed).toBe(false);
+    expect(third.reason).toContain("Rectificación");
+  });
+
+  it("Parlamentario — Desafuero: exige carpeta previa antes de sesión, pruebas y admisión de Mesa + 3/4", () => {
+    expect(
+      validateDesafueroSubmission({
+        submittedBeforeSession: false,
+        hasEvidence: true,
+        mesaStatus: "admitted",
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateDesafueroSubmission({
+        submittedBeforeSession: true,
+        hasEvidence: false,
+        mesaStatus: "admitted",
+      }).valid
+    ).toBe(false);
+
+    expect(
+      validateDesafueroSubmission({
+        submittedBeforeSession: true,
+        hasEvidence: true,
+        mesaStatus: "pending_review",
+      }).valid
+    ).toBe(false);
+
+    const ok = validateDesafueroSubmission({
+      submittedBeforeSession: true,
+      hasEvidence: true,
+      mesaStatus: "admitted",
+    });
+    expect(ok.valid).toBe(true);
+    expect(ok.requiredMajority).toBe("qualified");
+    expect(formatDesafueroFormula("Martínez")).toContain("Senador/a Martínez");
+  });
+
+  it("Sanciones: acumulación y escalamiento en ONU y Parlamentario", () => {
     const s1 = evaluateDelegationSanctions({
       engine: "plenary",
       sanctions: [
@@ -233,16 +363,6 @@ describe("Sanciones, Caucus, Lista de Oradores y Flujo Documental", () => {
     });
     expect(s1.admonitions).toBe(1);
     expect(s1.awardIneligible).toBe(true);
-    expect(s1.standing).toBe("active");
-
-    const s2 = evaluateDelegationSanctions({
-      engine: "plenary",
-      sanctions: [
-        { id: "1", delegationId: "mx", kind: "direct_admonition" },
-        { id: "2", delegationId: "mx", kind: "direct_admonition" },
-      ],
-    });
-    expect(s2.standing).toBe("observer_temp");
 
     const s3 = evaluateDelegationSanctions({
       engine: "un",
@@ -274,17 +394,7 @@ describe("Sanciones, Caucus, Lista de Oradores y Flujo Documental", () => {
     ).toBe(false);
   });
 
-  it("Plenario: valida debate formal/simple secundado, Round Robin <= 90s y sesión extraordinaria <= 2 preguntas", () => {
-    expect(validatePlenaryDebate({ durationMinutes: 15, proposedById: "mx", secondedById: "br" }).valid).toBe(true);
-    expect(validatePlenaryDebate({ durationMinutes: 15, proposedById: "mx", secondedById: "mx" }).valid).toBe(false);
-    expect(validatePlenaryDebate({ durationMinutes: 5, proposedById: "mx", secondedById: "br" }).valid).toBe(false);
-    expect(validateRoundRobin({ secondsPerSpeaker: 90, order: "alphabetical" }).valid).toBe(true);
-    expect(validateRoundRobin({ secondsPerSpeaker: 91, order: "clockwise" }).valid).toBe(false);
-    expect(validateExtraordinaryQuestions(2).valid).toBe(true);
-    expect(validateExtraordinaryQuestions(3).valid).toBe(false);
-  });
-
-  it("Evita duplicar delegaciones activas en Lista de Oradores y calcula umbrales documentales ONU", () => {
+  it("Evita duplicar representaciones activas en Lista de Oradores y calcula umbrales documentales ONU", () => {
     expect(
       canAddSpeaker([{ id: "1", delegationId: "fr", position: 1, status: "queued" }], "fr").allowed
     ).toBe(false);
