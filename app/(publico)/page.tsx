@@ -2,6 +2,7 @@ import Link from "next/link";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/MotionPrimitives";
+import { CommitteePortfolioShowcase } from "@/components/landing/CommitteePortfolioShowcase";
 
 export default function LandingPage() {
   return (
@@ -22,13 +23,14 @@ export default function LandingPage() {
             {[
               ["#club", "El club"],
               ["#protocolos", "Protocolos"],
-              ["#programa", "Programa"],
+              ["#programa", "Plan didáctico"],
+              ["#comites", "Comités"],
               ["#entrar", "Cómo entrar"],
             ].map(([href, label]) => (
               <a
                 key={href}
                 href={href}
-                className="rounded-full px-4 py-2 text-sm font-light text-crema/90 transition-colors hover:bg-crema/8 hover:text-dorado"
+                className="rounded-full px-3.5 py-2 text-sm font-light text-crema/90 transition-colors hover:bg-crema/8 hover:text-dorado"
               >
                 {label}
               </a>
@@ -55,7 +57,7 @@ export default function LandingPage() {
             <div className="flex items-center gap-3.5">
               <span className="h-[2px] w-10 bg-dorado" aria-hidden="true" />
               <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/75">
-                Club de Debate · FCA UNAM
+                Seminario Estudiantil · FCA UNAM
               </span>
             </div>
 
@@ -73,11 +75,12 @@ export default function LandingPage() {
 
             <div className="mt-4 h-[3px] w-40 bg-dorado" aria-hidden="true" />
 
-            <p className="mt-7 max-w-[540px] text-lg font-light leading-[1.62] text-marino/85">
-              Espacio estudiantil académico, formativo, multidisciplinario y apartidista de la
-              Facultad de Contaduría y Administración, UNAM. 100% gratuito y abierto a estudiantes
-              de Administración, Contaduría, Informática y Negocios Internacionales sin requisito
-              de experiencia previa.
+            <p className="mt-7 max-w-[560px] text-lg font-light leading-[1.62] text-marino/85">
+              Seminario estudiantil permanente, abierto y apartidista en la Facultad de Contaduría
+              y Administración, UNAM. Consolidamos cultura deliberativa, investigación empírica y
+              negociación estratégica en <strong>dos sesiones presenciales por semana</strong>,
+              100% gratuito, sin filtro de experiencia previa e integrado con{" "}
+              <strong>Actividades de Formación Integral</strong> para las cuatro licenciaturas.
             </p>
 
             <div className="mt-9 flex flex-wrap items-center gap-4">
@@ -88,10 +91,10 @@ export default function LandingPage() {
                 Quiero inscribirme
               </Link>
               <a
-                href="#protocolos"
+                href="#programa"
                 className="glass-cream rounded-[14px] px-7 py-4 text-[15px] font-normal text-marino transition-all hover:bg-white/80 active:scale-[0.98]"
               >
-                Ver cómo funciona
+                Explorar plan didáctico
               </a>
             </div>
           </Reveal>
@@ -118,19 +121,19 @@ export default function LandingPage() {
                     {
                       n: "01",
                       title: "Día a día",
-                      desc: "Sesiones semanales, materiales por enlace, tareas con rúbrica y pase de lista. Solo para miembros.",
+                      desc: "Clínicas metodológicas, materiales por enlace, entregables con rúbrica de 5 dimensiones y asistencia.",
                       indent: "sm:ml-14",
                     },
                     {
                       n: "02",
                       title: "Simulaciones cortas",
-                      desc: "Cronómetro de precisión con anillo espiral para prácticas rápidas en el salón.",
+                      desc: "Laboratorio deliberativo con cronómetro de precisión y anillo espiral para refutación cronometrada.",
                       indent: "sm:ml-7",
                     },
                     {
                       n: "03",
-                      title: "Modo MUN",
-                      desc: "Comités ONU y Parlamentarios aislados, documentos PDF y consola proyectable de Mesa.",
+                      title: "Modo MUN y Senado",
+                      desc: "Comités ONU y Cámara de Senadores aislados, biblioteca PDF y consola proyectable de Mesa.",
                       indent: "",
                     },
                   ].map((item) => (
@@ -169,16 +172,28 @@ export default function LandingPage() {
               </h2>
               <div className="mt-3 h-[2px] w-14 bg-dorado" aria-hidden="true" />
               <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
-                Dos formas de debatir, con reglas y ritmos distintos. Practicamos ambos durante el
-                semestre y los operamos en vivo en los modelos que organiza el club.
+                Entrenamiento dual que cubre todo el espectro deliberativo: la negociación
+                multilateral consensuada de <strong>Naciones Unidas</strong> y la agilidad
+                procesal bajo fuego cruzado de la <strong>Cámara de Senadores</strong>.
               </p>
+              <div className="mt-6 space-y-2 border-t border-marino/12 pt-5 text-xs text-marino/75">
+                <p className="font-semibold uppercase tracking-[0.12em] text-marino">
+                  Operación bisemanal · 4 h/semana
+                </p>
+                <p className="font-light leading-relaxed">
+                  <strong>Sesión 1:</strong> Clínica Metodológica y Analítica (2 h).
+                </p>
+                <p className="font-light leading-relaxed">
+                  <strong>Sesión 2:</strong> Laboratorio Deliberativo y simulaciones (2 h).
+                </p>
+              </div>
             </Reveal>
 
-            {/* Columna ancha oscura: ONU */}
+            {/* Columna ancha oscura: ONU (Unidad 3 del Plan Didáctico) */}
             <Reveal delay={0.06} className="lg:col-span-5">
               <article className="stepped-corner-sm bg-navy-architectural h-full rounded-[24px] p-8 text-crema shadow-[0_22px_52px_rgba(17,34,66,0.2)] sm:p-10">
                 <span className="text-xs font-medium uppercase tracking-[0.14em] text-dorado">
-                  Naciones Unidas
+                  Deliberación Diplomática Multilateral
                 </span>
                 <h3 className="mt-2 text-6xl font-thin tracking-[0.04em] text-crema">
                   ONU
@@ -186,11 +201,11 @@ export default function LandingPage() {
 
                 <ul className="mt-8 divide-y divide-crema/12">
                   {[
-                    ["Pase de lista y quórum", "50% + 1"],
-                    ["Posicionamientos y Lista de Oradores", "2:00 min"],
-                    ["Caucus moderado e inmoderado", "5 a 25 min"],
-                    ["Puntos, mociones, sanciones y veto (CS)", "Por comité"],
-                    ["Flujo documental y votación nominal", "3 rondas"],
+                    ["Pase de lista, quórum y categorías (Miembro, Observador, Veto)", "50% + 1"],
+                    ["Posicionamientos alfabéticos y Lista de Oradores", "2:00 min"],
+                    ["Caucus moderado e inmoderado (1 extensión menor)", "5 a 25 min"],
+                    ["Puntos (Privilegio, Duda, Orden, Evidencia) y sanciones", "Por comité"],
+                    ["Hoja de postura, resoluciones, enmiendas (15%) y votación", "3 rondas"],
                   ].map(([label, meta]) => (
                     <li
                       key={label}
@@ -209,23 +224,23 @@ export default function LandingPage() {
               </article>
             </Reveal>
 
-            {/* Columna desplazada hacia abajo: Parlamento en vidrio crema */}
+            {/* Columna desplazada hacia abajo: Parlamento Nacional / Cámara de Senadores (Unidad 4) */}
             <Reveal delay={0.14} className="lg:col-span-4 lg:pt-16">
               <article className="glass-cream rounded-[24px] p-8">
                 <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/70">
-                  Parlamentario · Cámara de Senadores
+                  Parlamentario Nacional · Cámara de Senadores
                 </span>
                 <h3 className="mt-2 text-4xl font-extralight text-marino">
-                  Parlamento
+                  Senado
                 </h3>
 
                 <ul className="mt-7 space-y-4">
                   {[
-                    "Juramento, presentación de iniciativa y 1ª ronda (A favor / En contra)",
-                    "Réplicas, contrarréplicas y preguntas parlamentarias",
-                    "13 mociones que pueden interrumpir al orador en cualquier momento",
-                    "Desafuero con carpeta previa y mayoría calificada obligatoria (3/4)",
-                    "Votación económica a mano alzada (50% + 1), dictamen y clausura",
+                    "Apertura solemne, juramento, himno nacional y presentación de iniciativa de ley",
+                    "1ª ronda (A favor / En contra), réplicas, contrarréplicas y preguntas parlamentarias",
+                    "Interrupción inmediata con mociones de control, rectificación, cuestionamiento e ilustración",
+                    "Alusiones (máx. 2 niveles), Puntos de Acuerdo y Desafuero con carpeta previa (3/4)",
+                    "Cierre de debate, votación económica a mano alzada (50% + 1), dictamen y clausura",
                   ].map((line) => (
                     <li
                       key={line}
@@ -244,69 +259,99 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECCIÓN 02: RUTA FORMATIVA (Composición editorial escalonada asimétrica, sin cuadrícula 2×2) */}
+        {/* SECCIÓN 02: PLAN DIDÁCTICO — 4 UNIDADES + 2 RUTAS PARALELAS */}
         <section id="programa" className="mx-auto max-w-[1340px] px-6 py-20 sm:px-10 lg:py-28">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
-            <Reveal className="lg:sticky lg:top-24 lg:col-span-4">
-              <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
-                02
-              </span>
-              <h2 className="mt-4 text-3xl font-extralight uppercase tracking-[0.08em] text-marino">
-                Ruta formativa
-              </h2>
-              <div className="mt-3 h-[2px] w-14 bg-dorado" aria-hidden="true" />
-              <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
-                Nivelamos desde el primer día a estudiantes sin experiencia previa con quienes ya
-                han debatido, mediante mentoría horizontal, células multidisciplinarias y evaluación
-                formativa con rúbricas hacia la organización de <strong>TLATOCAMUN</strong>.
-              </p>
+            <Reveal className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
+              <div>
+                <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
+                  02
+                </span>
+                <h2 className="mt-4 text-3xl font-extralight uppercase tracking-[0.08em] text-marino">
+                  Plan didáctico
+                </h2>
+                <div className="mt-3 h-[2px] w-14 bg-dorado" aria-hidden="true" />
+                <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
+                  Colocamos el rigor lógico, retórico y geoeconómico antes del formalismo de foro:
+                  así cada propuesta sostiene su viabilidad jurídica, financiera, operativa y
+                  tecnológica bajo el <strong>Método del Caso</strong>.
+                </p>
+              </div>
+
+              {/* Dos rutas paralelas que conviven en el aula */}
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
+                  Dos rutas paralelas en el aula
+                </p>
+                <div className="glass-cream rounded-[16px] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-marino">
+                    Ruta de Fundamentos Deliberativos
+                  </p>
+                  <p className="mt-1 text-xs font-light leading-relaxed text-marino/80">
+                    Para quienes ingresan por primera vez: acompañamiento gradual en estructura
+                    lógica, fuentes primarias y mecánica de ambos protocolos.
+                  </p>
+                </div>
+                <div className="glass-cream rounded-[16px] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-marino">
+                    Ruta de Profundización y Conducción
+                  </p>
+                  <p className="mt-1 text-xs font-light leading-relaxed text-marino/80">
+                    Para quienes tienen experiencia previa, semestres avanzados o segunda
+                    licenciatura: casos regulatorios complejos, circuitos interuniversitarios y
+                    capacitación en Mesa Directiva.
+                  </p>
+                </div>
+              </div>
             </Reveal>
 
             <StaggerGroup className="space-y-4 lg:col-span-8" stagger={0.08}>
               {[
                 {
                   num: "I",
-                  tag: "Fundamentos",
-                  title: "Arquitectura institucional",
-                  desc: "Historia, estructura y facultades del Sistema de Naciones Unidas y del Congreso de la Unión.",
+                  tag: "Lógica y negociación",
+                  title: "Argumentación, Lógica Aplicada, Retórica y Negociación Estratégica",
+                  desc: "Marco ético UNAM (arts. 2º, 3º y 95) y juego de roles; modelos AREI y Toulmin, Pragma-dialéctica, esquemas de Walton, Nueva Retórica, anatomía de falacias, erística y sesgos cognitivos; flowing, refutación, ponderación de impactos, oratoria ejecutiva y Método Harvard (MAAN y ZOPA).",
                   offset: "lg:mr-14",
                 },
                 {
                   num: "II",
-                  tag: "Oratoria y lógica",
-                  title: "Argumentación AREI y Soft Skills",
-                  desc: "Investigación en fuentes oficiales, lógica argumentativa, refutación, oratoria ejecutiva y negociación.",
+                  tag: "Evidencia y entorno",
+                  title: "Geoeconomía, Asuntos Internacionales e Inteligencia Multidisciplinaria",
+                  desc: "Relaciones Internacionales y Economía Política Internacional (OMC, FMI, Banco Mundial, OCDE); triangulación documental (SBFCA, SBUNAM, revista DIFCA y OUNI); Prospectiva Estratégica de Godet, PESTEL, Análisis de Impacto Regulatorio (AIR — OCDE), modelado de las 4 carreras FCA y policy briefs.",
                   offset: "lg:ml-6 lg:mr-8",
                 },
                 {
                   num: "III",
-                  tag: "Diplomacia",
-                  title: "Protocolo MUN y resoluciones",
-                  desc: "Reglas de procedimiento, hojas de posición oficial, proyectos de resolución y micro-simulación.",
+                  tag: "Diplomacia multilateral",
+                  title: "Deliberación Diplomática Multilateral: Modelo de Naciones Unidas (ONU)",
+                  desc: "Carta de la ONU y resoluciones recomendatorias vs. vinculantes (Cap. VI y VII CS); delegaciones, observadores y veto; lista de oradores, caucus, puntos (incluyendo Evidencia), notas diplomáticas y sanciones; Hojas de Postura, Anteproyectos, enmiendas (15%) y votación en tres rondas.",
                   offset: "lg:ml-12 lg:mr-4",
                 },
                 {
                   num: "IV",
-                  tag: "Legislación",
-                  title: "Protocolo Parlamentario Mexicano",
-                  desc: "Estructura parlamentaria nacional, iniciativas, mociones, desafuero y sesión plenaria de evaluación.",
+                  tag: "Legislación nacional",
+                  title: "Deliberación Legislativa y Procesal: Cámara de Senadores",
+                  desc: "Marco constitucional (arts. 70, 71, 72 y 76), etiqueta senatorial e ingeniería de iniciativas de ley; debate en Pleno con interrupción inmediata mediante mociones de control, rectificación, cuestionamiento e ilustración; límite de 2 niveles en alusiones, Puntos de Acuerdo y Juicio de Procedencia (Desafuero).",
                   offset: "lg:ml-16",
                 },
               ].map((block) => (
                 <StaggerItem key={block.num} className={block.offset}>
-                  <article className="glass-cream flex flex-col gap-4 rounded-[20px] p-6 transition-transform duration-200 hover:-translate-y-0.5 sm:flex-row sm:items-center sm:gap-7 sm:px-8">
-                    <div className="flex shrink-0 items-baseline gap-3 sm:w-28 sm:flex-col sm:gap-1">
+                  <article className="glass-cream flex flex-col gap-4 rounded-[20px] p-6 transition-transform duration-200 hover:-translate-y-0.5 sm:flex-row sm:items-start sm:gap-7 sm:px-8">
+                    <div className="flex shrink-0 items-baseline gap-3 sm:w-32 sm:flex-col sm:gap-1">
                       <span className="text-4xl font-thin tracking-[0.06em] text-marino sm:text-5xl">
                         {block.num}
                       </span>
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-marino/60">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.13em] text-marino/60">
                         {block.tag}
                       </span>
                     </div>
-                    <div className="hidden h-12 w-px bg-dorado/60 sm:block" aria-hidden="true" />
+                    <div className="hidden h-20 w-px shrink-0 bg-dorado/60 sm:block" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-lg font-medium text-marino">{block.title}</h3>
-                      <p className="mt-1.5 text-sm font-light leading-relaxed text-marino/80">
+                      <h3 className="text-lg font-medium leading-snug text-marino">
+                        {block.title}
+                      </h3>
+                      <p className="mt-2 text-sm font-light leading-relaxed text-marino/80">
                         {block.desc}
                       </p>
                     </div>
@@ -316,16 +361,21 @@ export default function LandingPage() {
             </StaggerGroup>
           </div>
 
-          {/* Declaratoria de Gratuidad, Apartidismo y Ética con esquina piramidal */}
+          {/* Declaratoria institucional: Gratuidad + Formación Integral, Apartidismo y Evaluación Formativa */}
           <Reveal delay={0.1} className="mt-14">
             <div className="stepped-corner bg-navy-architectural grid grid-cols-1 gap-6 rounded-[24px] p-7 text-crema shadow-[0_22px_52px_rgba(17,34,66,0.2)] sm:p-10 lg:grid-cols-3 lg:gap-0 lg:divide-x lg:divide-crema/12">
               <div className="lg:pr-8">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
-                  Gratuidad e ingreso continuo
+                  Gratuidad y Formación Integral
                 </p>
                 <p className="mt-2.5 text-sm font-light leading-relaxed text-crema/82">
-                  La pertenencia y las sesiones formativas son 100% gratuitas, con registro abierto
-                  todo el semestre y sin sanciones ni bajas automáticas por inasistencias.
+                  Acceso 100% gratuito y abierto todo el ciclo escolar a cualquier semestre
+                  (incluidas etapas terminales o segunda carrera). Se integra con las{" "}
+                  <strong className="font-normal text-crema">
+                    Actividades de Formación Integral
+                  </strong>{" "}
+                  acreditadas por la Secretaría de Relaciones y Extensión Universitaria como
+                  requisito de titulación.
                 </p>
               </div>
               <div className="lg:px-8">
@@ -333,40 +383,71 @@ export default function LandingPage() {
                   Apartidismo y libre examen
                 </p>
                 <p className="mt-2.5 text-sm font-light leading-relaxed text-crema/82">
-                  En apego a la Legislación Universitaria, toda simulación es un ejercicio pedagógico:
-                  las posturas defendidas en tribuna no representan opiniones personales ni del club.
+                  En apego a los artículos 2º, 3º y 95 del Estatuto General y al Código de Ética de
+                  la UNAM, toda simulación opera bajo el principio del juego de roles: las posturas
+                  defendidas en tribuna no representan opiniones personales ni del club.
                 </p>
               </div>
               <div className="lg:pl-8">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-dorado">
-                  Ética y respeto en tribuna
+                  Evaluación formativa y acervos
                 </p>
                 <p className="mt-2.5 text-sm font-light leading-relaxed text-crema/82">
-                  Debate con rigor argumentativo y fuentes verificables, bajo el Código de Ética de la
-                  UNAM, convivencia pacífica y cero tolerancia a discriminación o ataques personales.
+                  Retroalimentación estrictamente diagnóstica mediante rúbrica progresiva en 5
+                  dimensiones (sin efecto en el historial escolar), respaldada en acervos del
+                  SBFCA, SBUNAM, revista <em>Contaduría y Administración</em> (DIFCA) y el OUNI.
                 </p>
               </div>
             </div>
           </Reveal>
         </section>
 
-        {/* SECCIÓN 03: CÓMO ENTRAR (Escalera piramidal ascendente continua — Figma 6:59) */}
-        <section id="entrar" className="border-t border-marino/10 bg-crema-elevada/55">
+        {/* SECCIÓN 03: CARTERA PRIORITARIA DE COMITÉS Y CONVERGENCIA FCA */}
+        <section
+          id="comites"
+          className="border-y border-marino/10 bg-crema-elevada/75 py-20 backdrop-blur-[2px] lg:py-28"
+        >
+          <div className="mx-auto max-w-[1340px] space-y-10 px-6 sm:px-10">
+            <Reveal className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end">
+              <div className="lg:col-span-5">
+                <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
+                  03
+                </span>
+                <h2 className="mt-4 text-3xl font-extralight uppercase tracking-[0.08em] text-marino">
+                  Cartera de comités
+                </h2>
+                <div className="mt-3 h-[2px] w-14 bg-dorado" aria-hidden="true" />
+              </div>
+              <p className="text-[15px] font-light leading-[1.65] text-marino/80 lg:col-span-7">
+                Mantenemos una agenda plural que habilita asuntos cívicos y globales generales para
+                circuitos interuniversitarios, junto con una{" "}
+                <strong className="font-medium text-marino">cartera prioritaria FCA</strong> de 8
+                órganos y 24 tópicos donde Contaduría, Administración, Informática y Negocios
+                Internacionales convergen obligatoriamente.
+              </p>
+            </Reveal>
+
+            <CommitteePortfolioShowcase />
+          </div>
+        </section>
+
+        {/* SECCIÓN 04: CÓMO ENTRAR (Escalera piramidal ascendente continua — Figma 6:59) */}
+        <section id="entrar">
           <div className="mx-auto max-w-[1340px] px-6 py-20 sm:px-10 lg:py-28">
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end">
               <Reveal className="lg:col-span-4">
                 <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
-                  03
+                  04
                 </span>
                 <h2 className="mt-4 text-3xl font-extralight uppercase tracking-[0.08em] text-marino">
                   Cómo entrar
                 </h2>
                 <div className="mt-3 h-[2px] w-14 bg-dorado" aria-hidden="true" />
                 <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
-                  El registro permanece abierto durante todo el semestre para estudiantes vigentes de
-                  la FCA UNAM, sin requisito de experiencia previa. La Mesa Directiva valida cada
-                  solicitud. Si participas como externo en un modelo MUN, tu cuenta la genera
-                  directamente la Mesa.
+                  Registro abierto durante todo el ciclo lectivo para estudiantes vigentes de
+                  cualquier semestre de la FCA UNAM (incluidas etapas terminales o segunda
+                  carrera), sin requisito de experiencia previa. Si participas como externo en un
+                  modelo MUN, tu cuenta la genera directamente la Mesa Directiva.
                 </p>
                 <div className="mt-8">
                   <Link
@@ -419,7 +500,7 @@ export default function LandingPage() {
                         Entras a la plataforma
                       </h3>
                       <p className="mt-2 text-sm font-normal leading-[1.55] text-marino/90">
-                        Accedes a Día a día, simulaciones cortas y los comités MUN a los que seas asignado.
+                        Accedes a Día a día, simulaciones cortas y los comités ONU o Senado a los que seas asignado.
                       </p>
                     </div>
                   </div>
@@ -436,7 +517,7 @@ export default function LandingPage() {
           <TlatocanLogo variant="lockup" size="md" />
           <p className="max-w-md text-xs font-light leading-[1.7] text-crema/70 sm:text-right">
             Club de Debate Tlatocan · Facultad de Contaduría y Administración, UNAM.
-            Espacio estudiantil académico, formativo, multidisciplinario y apartidista.
+            Seminario estudiantil permanente, abierto, académico y apartidista.
           </p>
         </div>
       </footer>

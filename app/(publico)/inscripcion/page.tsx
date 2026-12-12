@@ -48,24 +48,25 @@ export default function InscripcionPage() {
           </h1>
           <div className="mt-4 h-[2px] w-20 bg-dorado" />
           <p className="mt-5 text-[15px] font-light leading-[1.65] text-marino/80">
-            Registro abierto todo el semestre exclusivamente para estudiantes vigentes de la
-            Facultad de Contaduría y Administración (Administración, Contaduría, Informática y
-            Negocios Internacionales).
+            Registro abierto durante todo el ciclo lectivo para estudiantes vigentes de cualquier
+            semestre de la FCA UNAM (incluidas etapas terminales o segunda carrera): Administración,
+            Contaduría, Informática y Negocios Internacionales.
           </p>
           <ul className="glass-cream mt-5 space-y-2.5 rounded-[18px] p-5 text-xs leading-relaxed text-marino/80">
             <li>
-              <strong className="text-marino">100% gratuito:</strong> la inscripción y las sesiones
-              ordinarias no tienen ningún costo.
+              <strong className="text-marino">100% gratuito y bisemanal:</strong> dos sesiones
+              presenciales de 2 horas (Clínica Metodológica y Laboratorio Deliberativo), acreditable
+              en Actividades de Formación Integral.
             </li>
             <li>
-              <strong className="text-marino">Sin experiencia previa:</strong> no hay sanciones ni
-              bajas automáticas por inasistencia; el pase de lista es estadístico y criterio de
-              priorización.
+              <strong className="text-marino">Sin filtro de experiencia:</strong> dos rutas
+              paralelas en el aula (Fundamentos y Profundización), sin sanciones ni bajas
+              automáticas por inasistencia.
             </li>
             <li>
               <strong className="text-marino">Apartidismo y confidencialidad:</strong> tus datos son
-              de uso estrictamente confidencial de la Mesa Directiva y las actividades se rigen por
-              respeto y neutralidad política.
+              de uso estrictamente confidencial de la Mesa Directiva bajo los artículos 2º, 3º y 95
+              del Estatuto General y el Código de Ética de la UNAM.
             </li>
           </ul>
           <div className="stepped-corner-sm bg-navy-architectural mt-6 rounded-[18px] p-5 text-crema shadow-[0_14px_34px_rgba(17,34,66,0.18)]">
