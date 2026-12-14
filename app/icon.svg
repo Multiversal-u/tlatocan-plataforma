@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Club de Debate Tlatocan">
+  <rect width="64" height="64" rx="14" fill="#112242" />
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#c5a059" stroke-opacity="0.45" stroke-width="1.5" />
+  <!-- Espiral de la palabra (la voz) -->
+  <path
+    d="M32 13c7.2 0 12.5 5.1 12.5 11.4 0 5.6-4.4 9.8-10.1 9.8-4.7 0-8.1-3.1-8.1-7.2 0-3.2 2.4-5.4 5.4-5.4 2.5 0 4.3 1.7 4.3 3.9 0 1.7-1.3 2.9-2.9 2.9-1.1 0-2-.8-2-1.8"
+    fill="none"
+    stroke="#f7f5f0"
+    stroke-width="3.2"
+    stroke-linecap="round"
+  />
+  <!-- Pirámide escalonada (la estructura) -->
+  <path d="M22 38h20v4H22z" fill="#c5a059" />
+  <path d="M17 44h30v4H17z" fill="#f7f5f0" />
+  <path d="M12 50h40v4H12z" fill="#c5a059" />
+</svg>

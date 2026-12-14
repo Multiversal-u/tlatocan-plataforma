@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loginSchema } from "@/lib/validators";
 import { getHomeRouteForLevel, type AccountLevel } from "@/lib/auth/types";
+import { checkRateLimit, getClientIp } from "@/lib/security/antispam";
 
 export interface AuthActionState {
   error?: string;
@@ -21,6 +22,19 @@ export async function loginAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Revisa tus credenciales." };
+  }
+
+  const ip = await getClientIp();
+  const limit = checkRateLimit({
+    key: `login:${ip}:${parsed.data.email.toLowerCase()}`,
+    maxAttempts: 10,
+    windowMs: 10 * 60 * 1000,
+  });
+  if (!limit.allowed) {
+    return {
+      error:
+        "Demasiados intentos de inicio de sesión. Espera unos minutos antes de volver a intentarlo.",
+    };
   }
 
   const supabase = await createSupabaseServerClient();

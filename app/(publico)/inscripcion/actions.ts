@@ -4,6 +4,11 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { clubApplicationSchema } from "@/lib/validators";
+import {
+  checkRateLimit,
+  getClientIp,
+  verifyHumanFormSubmission,
+} from "@/lib/security/antispam";
 
 export interface ApplicationActionState {
   error?: string;
@@ -14,6 +19,41 @@ export async function submitClubApplicationAction(
   _prev: ApplicationActionState,
   formData: FormData
 ): Promise<ApplicationActionState> {
+  // 1. Verificación antispam (honeypot + tiempo mínimo humano + límite de frecuencia)
+  const human = verifyHumanFormSubmission({
+    honeypot: formData.get("website"),
+    loadedAtRaw: formData.get("loadedAt"),
+    minElapsedMs: 2500,
+  });
+  if (!human.ok) {
+    return {
+      error:
+        "No pudimos validar tu envío automático. Tómate unos segundos para revisar tus datos e intenta nuevamente.",
+    };
+  }
+
+  const ip = await getClientIp();
+  const limit = checkRateLimit({
+    key: `signup:${ip}`,
+    maxAttempts: 5,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!limit.allowed) {
+    return {
+      error:
+        "Has enviado varias solicitudes en poco tiempo. Espera unos minutos antes de intentar de nuevo.",
+    };
+  }
+
+  if (formData.get("acceptLegal") !== "on") {
+    return {
+      error: "Debes aceptar el Aviso de Privacidad y los Términos y Condiciones para continuar.",
+      fieldErrors: {
+        acceptLegal: "Marca esta casilla para enviar tu solicitud.",
+      },
+    };
+  }
+
   const raw = {
     fullName: formData.get("fullName"),
     accountNumber: formData.get("accountNumber"),

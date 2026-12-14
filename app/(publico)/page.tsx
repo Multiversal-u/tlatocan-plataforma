@@ -1,12 +1,21 @@
+import Image from "next/image";
 import Link from "next/link";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/motion/MotionPrimitives";
 import { CommitteePortfolioShowcase } from "@/components/landing/CommitteePortfolioShowcase";
 
+const NAV_LINKS: Array<[string, string]> = [
+  ["#club", "El club"],
+  ["#protocolos", "Protocolos"],
+  ["#programa", "Plan didáctico"],
+  ["#comites", "Comités"],
+  ["#entrar", "Cómo entrar"],
+];
+
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-editorial-grid text-marino">
+    <div className="min-h-screen overflow-x-clip bg-editorial-grid text-marino">
       {/* Cápsula flotante translúcida de vidrio marino (Figma 5:4) */}
       <SiteHeader
         logo={
@@ -20,13 +29,7 @@ export default function LandingPage() {
         }
         center={
           <>
-            {[
-              ["#club", "El club"],
-              ["#protocolos", "Protocolos"],
-              ["#programa", "Plan didáctico"],
-              ["#comites", "Comités"],
-              ["#entrar", "Cómo entrar"],
-            ].map(([href, label]) => (
+            {NAV_LINKS.map(([href, label]) => (
               <a
                 key={href}
                 href={href}
@@ -40,10 +43,26 @@ export default function LandingPage() {
         actions={
           <Link
             href="/login"
-            className="rounded-full bg-dorado px-5 py-2.5 text-sm font-medium text-marino transition-all hover:bg-[#d1ae68] active:scale-[0.98]"
+            className="rounded-full bg-dorado px-4 py-2 text-xs font-medium text-marino transition-all hover:bg-[#d1ae68] active:scale-[0.98] sm:px-5 sm:py-2.5 sm:text-sm"
           >
             Iniciar sesión
           </Link>
+        }
+        below={
+          <nav
+            aria-label="Secciones de la página"
+            className="glass-navy flex items-center gap-1 overflow-x-auto rounded-full px-2 py-1.5"
+          >
+            {NAV_LINKS.map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-normal text-crema/90 transition-colors hover:bg-crema/10 hover:text-dorado"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
         }
       />
 
@@ -51,8 +70,9 @@ export default function LandingPage() {
         {/* HERO ASIMÉTRICO 7/5 (Figma 5:16) */}
         <section
           id="club"
-          className="mx-auto grid max-w-[1340px] grid-cols-1 gap-12 px-6 pt-8 pb-20 sm:px-10 lg:grid-cols-12 lg:items-stretch lg:gap-14 lg:pt-12 lg:pb-28"
+          className="scroll-mt-28 mx-auto max-w-[1340px] px-5 pt-8 pb-16 sm:px-10 md:scroll-mt-24 lg:pt-12 lg:pb-24"
         >
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-stretch lg:gap-14">
           <Reveal className="flex flex-col justify-center lg:col-span-7">
             <div className="flex items-center gap-3.5">
               <span className="h-[2px] w-10 bg-dorado" aria-hidden="true" />
@@ -83,16 +103,16 @@ export default function LandingPage() {
               <strong>Actividades de Formación Integral</strong> para las cuatro licenciaturas.
             </p>
 
-            <div className="mt-9 flex flex-wrap items-center gap-4">
+            <div className="mt-9 flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
               <Link
                 href="/inscripcion"
-                className="rounded-[14px] bg-dorado px-7 py-4 text-[15px] font-medium text-marino shadow-[0_8px_22px_rgba(197,160,89,0.28)] transition-all hover:bg-[#d1ae68] active:scale-[0.98]"
+                className="inline-flex w-full items-center justify-center rounded-[14px] bg-dorado px-7 py-4 text-[15px] font-medium text-marino shadow-[0_8px_22px_rgba(197,160,89,0.28)] transition-all hover:bg-[#d1ae68] active:scale-[0.98] sm:w-auto"
               >
                 Quiero inscribirme
               </Link>
               <a
                 href="#programa"
-                className="glass-cream rounded-[14px] px-7 py-4 text-[15px] font-normal text-marino transition-all hover:bg-white/80 active:scale-[0.98]"
+                className="glass-cream inline-flex w-full items-center justify-center rounded-[14px] px-7 py-4 text-[15px] font-normal text-marino transition-all hover:bg-white/80 active:scale-[0.98] sm:w-auto"
               >
                 Explorar plan didáctico
               </a>
@@ -155,14 +175,46 @@ export default function LandingPage() {
               </div>
             </div>
           </Reveal>
+          </div>
+
+          {/* Banda fotográfica editorial: Tribuna y oratoria (WebP ligero 20 KB) */}
+          <Reveal delay={0.12} className="mt-12 lg:mt-16">
+            <figure className="relative overflow-hidden rounded-[24px] border border-marino/12 bg-marino shadow-[0_22px_52px_rgba(17,34,66,0.18)]">
+              <div className="relative aspect-[16/10] w-full sm:aspect-[21/9] lg:aspect-[24/8]">
+                <Image
+                  src="/images/debate-tribuna.webp"
+                  alt="Micrófono en tribuna de debate iluminada, símbolo del ejercicio de oratoria y argumentación del Club de Debate Tlatocan"
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1340px) 92vw, 1260px"
+                  className="object-cover object-center"
+                />
+                <div
+                  className="absolute inset-0 bg-gradient-to-r from-[#112242]/92 via-[#112242]/68 to-[#112242]/20"
+                  aria-hidden="true"
+                />
+                <figcaption className="absolute inset-0 flex flex-col justify-end p-6 sm:justify-center sm:p-10 lg:max-w-2xl">
+                  <span className="inline-flex w-fit items-center gap-2 rounded-full border border-dorado/40 bg-marino/70 px-3.5 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-dorado backdrop-blur-sm">
+                    La tribuna como laboratorio
+                  </span>
+                  <p className="mt-3 text-xl font-extralight leading-snug text-crema sm:text-3xl">
+                    Argumentación con evidencia, negociación estratégica y dominio escénico.
+                  </p>
+                  <p className="mt-2 max-w-xl text-xs font-light leading-relaxed text-crema/85 sm:text-sm">
+                    Dos sesiones presenciales a la semana en la FCA UNAM, sin requisito de
+                    experiencia previa y 100% gratuito.
+                  </p>
+                </figcaption>
+              </div>
+            </figure>
+          </Reveal>
         </section>
 
         {/* SECCIÓN 01: PROTOCOLOS (Distribución editorial asimétrica 3 / 5 / 4 — Figma 6:7) */}
         <section
           id="protocolos"
-          className="border-y border-marino/10 bg-crema-elevada/75 py-20 backdrop-blur-[2px] lg:py-28"
+          className="scroll-mt-28 border-y border-marino/10 bg-crema-elevada/75 py-20 backdrop-blur-[2px] md:scroll-mt-24 lg:py-28"
         >
-          <div className="mx-auto grid max-w-[1340px] grid-cols-1 gap-10 px-6 sm:px-10 lg:grid-cols-12 lg:gap-12">
+          <div className="mx-auto grid max-w-[1340px] grid-cols-1 gap-10 px-5 sm:px-10 lg:grid-cols-12 lg:gap-12">
             <Reveal className="lg:col-span-3">
               <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
                 01
@@ -191,76 +243,117 @@ export default function LandingPage() {
 
             {/* Columna ancha oscura: ONU (Unidad 3 del Plan Didáctico) */}
             <Reveal delay={0.06} className="lg:col-span-5">
-              <article className="stepped-corner-sm bg-navy-architectural h-full rounded-[24px] p-8 text-crema shadow-[0_22px_52px_rgba(17,34,66,0.2)] sm:p-10">
-                <span className="text-xs font-medium uppercase tracking-[0.14em] text-dorado">
-                  Deliberación Diplomática Multilateral
-                </span>
-                <h3 className="mt-2 text-6xl font-thin tracking-[0.04em] text-crema">
-                  ONU
-                </h3>
+              <article className="stepped-corner-sm bg-navy-architectural flex h-full flex-col overflow-hidden rounded-[24px] text-crema shadow-[0_22px_52px_rgba(17,34,66,0.2)]">
+                <div className="relative aspect-[16/9] w-full overflow-hidden">
+                  <Image
+                    src="/images/naciones-unidas.webp"
+                    alt="Salón de la Asamblea General de las Naciones Unidas durante una sesión multilateral"
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    className="object-cover object-center"
+                  />
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-[#112242] via-[#112242]/35 to-transparent"
+                    aria-hidden="true"
+                  />
+                  <span className="absolute bottom-3 left-6 rounded-full border border-crema/20 bg-marino/80 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-crema/90 backdrop-blur-sm sm:left-8">
+                    Asamblea General · Naciones Unidas
+                  </span>
+                </div>
 
-                <ul className="mt-8 divide-y divide-crema/12">
-                  {[
-                    ["Pase de lista, quórum y categorías (Miembro, Observador, Veto)", "50% + 1"],
-                    ["Posicionamientos alfabéticos y Lista de Oradores", "2:00 min"],
-                    ["Caucus moderado e inmoderado (1 extensión menor)", "5 a 25 min"],
-                    ["Puntos (Privilegio, Duda, Orden, Evidencia) y sanciones", "Por comité"],
-                    ["Hoja de postura, resoluciones, enmiendas (15%) y votación", "3 rondas"],
-                  ].map(([label, meta]) => (
-                    <li
-                      key={label}
-                      className="flex items-center justify-between gap-4 py-4"
-                    >
-                      <span className="flex items-center gap-3 text-[15px] font-light text-crema">
-                        <span className="h-2 w-2 shrink-0 bg-dorado" aria-hidden="true" />
-                        {label}
-                      </span>
-                      <span className="shrink-0 text-xs font-medium text-dorado">
-                        {meta}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="p-7 pt-5 sm:p-10 sm:pt-6">
+                  <span className="text-xs font-medium uppercase tracking-[0.14em] text-dorado">
+                    Deliberación Diplomática Multilateral
+                  </span>
+                  <h3 className="mt-2 text-6xl font-thin tracking-[0.04em] text-crema">
+                    ONU
+                  </h3>
+
+                  <ul className="mt-7 divide-y divide-crema/12">
+                    {[
+                      ["Pase de lista, quórum y categorías (Miembro, Observador, Veto)", "50% + 1"],
+                      ["Posicionamientos alfabéticos y Lista de Oradores", "2:00 min"],
+                      ["Caucus moderado e inmoderado (1 extensión menor)", "5 a 25 min"],
+                      ["Puntos (Privilegio, Duda, Orden, Evidencia) y sanciones", "Por comité"],
+                      ["Hoja de postura, resoluciones, enmiendas (15%) y votación", "3 rondas"],
+                    ].map(([label, meta]) => (
+                      <li
+                        key={label}
+                        className="flex items-center justify-between gap-4 py-4"
+                      >
+                        <span className="flex items-center gap-3 text-[15px] font-light text-crema">
+                          <span className="h-2 w-2 shrink-0 bg-dorado" aria-hidden="true" />
+                          {label}
+                        </span>
+                        <span className="shrink-0 text-xs font-medium text-dorado">
+                          {meta}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </article>
             </Reveal>
 
             {/* Columna desplazada hacia abajo: Parlamento Nacional / Cámara de Senadores (Unidad 4) */}
-            <Reveal delay={0.14} className="lg:col-span-4 lg:pt-16">
-              <article className="glass-cream rounded-[24px] p-8">
-                <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/70">
-                  Parlamentario Nacional · Cámara de Senadores
-                </span>
-                <h3 className="mt-2 text-4xl font-extralight text-marino">
-                  Senado
-                </h3>
+            <Reveal delay={0.14} className="lg:col-span-4 lg:pt-14">
+              <article className="glass-cream overflow-hidden rounded-[24px]">
+                <div className="relative aspect-[16/9] w-full overflow-hidden">
+                  <Image
+                    src="/images/senado-mexico.webp"
+                    alt="Edificio sede de la Cámara de Senadores del Congreso de la Unión en la Ciudad de México"
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 34vw"
+                    className="object-cover object-center"
+                  />
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-[#112242]/85 via-[#112242]/20 to-transparent"
+                    aria-hidden="true"
+                  />
+                  <span className="absolute bottom-3 left-6 rounded-full border border-crema/20 bg-marino/80 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-crema backdrop-blur-sm">
+                    Cámara de Senadores · México
+                  </span>
+                </div>
 
-                <ul className="mt-7 space-y-4">
-                  {[
-                    "Apertura solemne, juramento, himno nacional y presentación de iniciativa de ley",
-                    "1ª ronda (A favor / En contra), réplicas, contrarréplicas y preguntas parlamentarias",
-                    "Interrupción inmediata con mociones de control, rectificación, cuestionamiento e ilustración",
-                    "Alusiones (máx. 2 niveles), Puntos de Acuerdo y Desafuero con carpeta previa (3/4)",
-                    "Cierre de debate, votación económica a mano alzada (50% + 1), dictamen y clausura",
-                  ].map((line) => (
-                    <li
-                      key={line}
-                      className="flex items-start gap-3 text-[15px] font-light leading-[1.45] text-marino/90"
-                    >
-                      <span
-                        className="mt-2 h-2 w-2 shrink-0 bg-dorado"
-                        aria-hidden="true"
-                      />
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="p-7 sm:p-8">
+                  <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/75">
+                    Parlamentario Nacional · Cámara de Senadores
+                  </span>
+                  <h3 className="mt-2 text-4xl font-extralight text-marino">
+                    Senado
+                  </h3>
+
+                  <ul className="mt-6 space-y-4">
+                    {[
+                      "Apertura solemne, juramento, himno nacional y presentación de iniciativa de ley",
+                      "1ª ronda (A favor / En contra), réplicas, contrarréplicas y preguntas parlamentarias",
+                      "Interrupción inmediata con mociones de control, rectificación, cuestionamiento e ilustración",
+                      "Alusiones (máx. 2 niveles), Puntos de Acuerdo y Desafuero con carpeta previa (3/4)",
+                      "Cierre de debate, votación económica a mano alzada (50% + 1), dictamen y clausura",
+                    ].map((line) => (
+                      <li
+                        key={line}
+                        className="flex items-start gap-3 text-[15px] font-light leading-[1.45] text-marino/90"
+                      >
+                        <span
+                          className="mt-2 h-2 w-2 shrink-0 bg-dorado"
+                          aria-hidden="true"
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </article>
             </Reveal>
           </div>
         </section>
 
         {/* SECCIÓN 02: PLAN DIDÁCTICO — 4 UNIDADES + 2 RUTAS PARALELAS */}
-        <section id="programa" className="mx-auto max-w-[1340px] px-6 py-20 sm:px-10 lg:py-28">
+        <section
+          id="programa"
+          className="scroll-mt-28 mx-auto max-w-[1340px] px-5 py-20 sm:px-10 md:scroll-mt-24 lg:py-28"
+        >
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
             <Reveal className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
               <div>
@@ -280,7 +373,7 @@ export default function LandingPage() {
 
               {/* Dos rutas paralelas que conviven en el aula */}
               <div className="space-y-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/65">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-marino/75">
                   Dos rutas paralelas en el aula
                 </p>
                 <div className="glass-cream rounded-[16px] p-4">
@@ -342,7 +435,7 @@ export default function LandingPage() {
                       <span className="text-4xl font-thin tracking-[0.06em] text-marino sm:text-5xl">
                         {block.num}
                       </span>
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.13em] text-marino/60">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.13em] text-marino/75">
                         {block.tag}
                       </span>
                     </div>
@@ -405,9 +498,9 @@ export default function LandingPage() {
         {/* SECCIÓN 03: CARTERA PRIORITARIA DE COMITÉS Y CONVERGENCIA FCA */}
         <section
           id="comites"
-          className="border-y border-marino/10 bg-crema-elevada/75 py-20 backdrop-blur-[2px] lg:py-28"
+          className="scroll-mt-28 border-y border-marino/10 bg-crema-elevada/75 py-20 backdrop-blur-[2px] md:scroll-mt-24 lg:py-28"
         >
-          <div className="mx-auto max-w-[1340px] space-y-10 px-6 sm:px-10">
+          <div className="mx-auto max-w-[1340px] space-y-10 px-5 sm:px-10">
             <Reveal className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end">
               <div className="lg:col-span-5">
                 <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
@@ -432,8 +525,8 @@ export default function LandingPage() {
         </section>
 
         {/* SECCIÓN 04: CÓMO ENTRAR (Escalera piramidal ascendente continua — Figma 6:59) */}
-        <section id="entrar">
-          <div className="mx-auto max-w-[1340px] px-6 py-20 sm:px-10 lg:py-28">
+        <section id="entrar" className="scroll-mt-28 md:scroll-mt-24">
+          <div className="mx-auto max-w-[1340px] px-5 py-20 sm:px-10 lg:py-28">
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end">
               <Reveal className="lg:col-span-4">
                 <span className="block text-7xl font-thin leading-none text-marino sm:text-8xl">
@@ -452,7 +545,7 @@ export default function LandingPage() {
                 <div className="mt-8">
                   <Link
                     href="/inscripcion"
-                    className="inline-flex rounded-[14px] bg-dorado px-7 py-3.5 text-[15px] font-medium text-marino shadow-[0_8px_22px_rgba(197,160,89,0.28)] transition-all hover:bg-[#d1ae68] active:scale-[0.98]"
+                    className="inline-flex w-full items-center justify-center rounded-[14px] bg-dorado px-7 py-3.5 text-[15px] font-medium text-marino shadow-[0_8px_22px_rgba(197,160,89,0.28)] transition-all hover:bg-[#d1ae68] active:scale-[0.98] sm:w-auto"
                   >
                     Llenar solicitud de ingreso
                   </Link>
@@ -513,12 +606,36 @@ export default function LandingPage() {
 
       {/* Pie institucional marino (Figma 6:79) */}
       <footer className="bg-navy-architectural border-t border-crema/10 py-12 text-crema">
-        <div className="mx-auto flex max-w-[1340px] flex-col items-start justify-between gap-6 px-6 sm:flex-row sm:items-center sm:px-10">
-          <TlatocanLogo variant="lockup" size="md" />
-          <p className="max-w-md text-xs font-light leading-[1.7] text-crema/70 sm:text-right">
-            Club de Debate Tlatocan · Facultad de Contaduría y Administración, UNAM.
-            Seminario estudiantil permanente, abierto, académico y apartidista.
-          </p>
+        <div className="mx-auto max-w-[1340px] space-y-8 px-5 sm:px-10">
+          <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+            <TlatocanLogo variant="lockup" size="md" />
+            <nav
+              aria-label="Enlaces legales e institucionales"
+              className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-normal text-crema/85"
+            >
+              <Link href="/inscripcion" className="transition-colors hover:text-dorado">
+                Solicitud de ingreso
+              </Link>
+              <Link href="/login" className="transition-colors hover:text-dorado">
+                Iniciar sesión
+              </Link>
+              <Link href="/privacidad" className="transition-colors hover:text-dorado">
+                Aviso de Privacidad
+              </Link>
+              <Link href="/terminos" className="transition-colors hover:text-dorado">
+                Términos y Condiciones
+              </Link>
+            </nav>
+          </div>
+          <div className="flex flex-col justify-between gap-3 border-t border-crema/12 pt-6 text-xs font-light leading-[1.7] text-crema/75 sm:flex-row sm:items-center">
+            <p>
+              Club de Debate Tlatocan · Facultad de Contaduría y Administración, UNAM.
+              Seminario estudiantil permanente, abierto, académico y apartidista.
+            </p>
+            <p className="shrink-0 text-crema/75">
+              Contacto institucional: Mesa Directiva vigente.
+            </p>
+          </div>
         </div>
       </footer>
     </div>

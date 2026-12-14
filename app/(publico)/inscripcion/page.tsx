@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useActionState } from "react";
+import React, { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -19,9 +19,14 @@ export default function InscripcionPage() {
     submitClubApplicationAction,
     initialState
   );
+  const [loadedAt, setLoadedAt] = useState<string>("");
+
+  useEffect(() => {
+    setLoadedAt(String(Date.now()));
+  }, []);
 
   return (
-    <div className="min-h-screen bg-editorial-grid text-marino">
+    <div className="min-h-screen overflow-x-clip bg-editorial-grid text-marino">
       <SiteHeader
         logo={
           <Link href="/" aria-label="Club de Debate Tlatocan — inicio" className="flex items-center">
@@ -40,7 +45,7 @@ export default function InscripcionPage() {
 
       <main className="mx-auto grid max-w-[1180px] grid-cols-1 gap-12 px-6 pt-10 pb-16 lg:grid-cols-12">
         <Reveal className="lg:col-span-4">
-          <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/75">
             Inscripción estudiantil · FCA UNAM
           </span>
           <h1 className="mt-3 text-4xl font-extralight leading-tight text-marino">
@@ -83,7 +88,7 @@ export default function InscripcionPage() {
         <Reveal delay={0.06} className="lg:col-span-8">
           <form
             action={formAction}
-            className="space-y-6 rounded-[24px] border border-marino/12 bg-crema/95 p-6 shadow-[0_18px_48px_rgba(17,34,66,0.06)] sm:p-9"
+            className="relative space-y-6 rounded-[24px] border border-marino/12 bg-crema/95 p-6 shadow-[0_18px_48px_rgba(17,34,66,0.06)] sm:p-9"
           >
             {state.error && (
               <div
@@ -93,6 +98,22 @@ export default function InscripcionPage() {
                 {state.error}
               </div>
             )}
+
+            {/* Campos antispam silenciosos (honeypot invisible + marca temporal) */}
+            <input type="hidden" name="loadedAt" value={loadedAt} />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+            >
+              <label htmlFor="website-field">Sitio web</label>
+              <input
+                id="website-field"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+              />
+            </div>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -117,6 +138,8 @@ export default function InscripcionPage() {
                   name="accountNumber"
                   required
                   inputMode="numeric"
+                  pattern="[0-9]{9}"
+                  title="Ingresa exactamente los 9 dígitos de tu número de cuenta UNAM"
                   maxLength={9}
                   placeholder="319000000"
                 />
@@ -228,6 +251,40 @@ export default function InscripcionPage() {
                 />
                 {state.fieldErrors?.password && (
                   <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.password}</p>
+                )}
+              </div>
+              <div className="sm:col-span-2">
+                <label className="flex cursor-pointer items-start gap-3 rounded-[14px] border border-marino/12 bg-crema-elevada/70 p-4 text-xs leading-relaxed text-marino/85">
+                  <input
+                    type="checkbox"
+                    name="acceptLegal"
+                    required
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-marino cursor-pointer"
+                  />
+                  <span>
+                    He leído y acepto el{" "}
+                    <Link
+                      href="/privacidad"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-marino underline decoration-dorado underline-offset-4"
+                    >
+                      Aviso de Privacidad
+                    </Link>{" "}
+                    y los{" "}
+                    <Link
+                      href="/terminos"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-marino underline decoration-dorado underline-offset-4"
+                    >
+                      Términos y Condiciones
+                    </Link>{" "}
+                    del Club de Debate Tlatocan (FCA UNAM).
+                  </span>
+                </label>
+                {state.fieldErrors?.acceptLegal && (
+                  <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.acceptLegal}</p>
                 )}
               </div>
             </div>

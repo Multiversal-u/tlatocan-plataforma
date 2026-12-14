@@ -1,17 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { MotionRoot } from "@/components/motion/MotionPrimitives";
+import { CookieNotice } from "@/components/layout/CookieNotice";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_SHORT_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 /**
  * Tipografía aprobada: Montserrat variable (pesos 100–900, normal e itálica, licencia SIL OFL).
- * Empaquetada localmente con next/font/local para evitar fallos intermitentes de Google Fonts
- * en builds de Vercel sin caché y garantizar carga instantánea desde el mismo origen.
- *
- * Nota sobre Aquatico Regular: el archivo entregado es de licencia "Personal Use"
- * (prohíbe incrustarlo en web sin licencia comercial y carece de acentos/ñ).
- * Cuando el club adquiera la licencia web comercial, se puede cargar con next/font/local
- * desde app/fonts/Aquatico-Regular.woff2 y asignarla a --font-display en el componente <Display>.
+ * Empaquetada localmente con next/font/local para máxima velocidad de carga y builds deterministas.
  */
 const montserrat = localFont({
   src: [
@@ -31,10 +29,63 @@ const montserrat = localFont({
   fallback: ["system-ui", "-apple-system", "sans-serif"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#112242",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
-  title: "Club de Debate Tlatocan — FCA UNAM",
-  description:
-    "Plataforma académica y operativa del Club de Debate Tlatocan de la Facultad de Contaduría y Administración, UNAM. Protocolo ONU y Protocolo Parlamentario.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_NAME,
+    template: `%s | ${SITE_SHORT_NAME} — FCA UNAM`,
+  },
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "Club de Debate Tlatocan",
+    "FCA UNAM",
+    "Modelo de Naciones Unidas",
+    "MUN UNAM",
+    "Protocolo Parlamentario",
+    "Cámara de Senadores",
+    "Debate universitario México",
+    "Formación Integral FCA",
+  ],
+  authors: [{ name: SITE_SHORT_NAME }],
+  creator: SITE_SHORT_NAME,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_MX",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};
+
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "EducationalOrganization",
+  name: SITE_SHORT_NAME,
+  url: SITE_URL,
+  description: SITE_DESCRIPTION,
+  parentOrganization: {
+    "@type": "CollegeOrUniversity",
+    name: "Facultad de Contaduría y Administración, Universidad Nacional Autónoma de México (FCA UNAM)",
+  },
 };
 
 export default function RootLayout({
@@ -45,7 +96,14 @@ export default function RootLayout({
   return (
     <html lang="es-MX" className={montserrat.variable}>
       <body className="min-h-screen bg-editorial-grid text-marino antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        />
         <MotionRoot>{children}</MotionRoot>
+        <CookieNotice />
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

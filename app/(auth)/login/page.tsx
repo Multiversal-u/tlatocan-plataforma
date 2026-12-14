@@ -47,7 +47,7 @@ export default function LoginPage() {
       {/* Panel derecho crema editorial con formulario (Figma 7:26) */}
       <main className="bg-editorial-grid flex items-center justify-center px-6 py-12 sm:px-14 lg:col-span-7">
         <Reveal className="w-full max-w-[460px] rounded-[24px] border border-marino/10 bg-crema/92 p-7 shadow-[0_18px_50px_rgba(17,34,66,0.07)] backdrop-blur-md sm:p-10">
-          <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/65">
+          <span className="text-xs font-medium uppercase tracking-[0.14em] text-marino/75">
             Acceso
           </span>
           <h1 className="mt-2 text-4xl font-extralight tracking-[-0.02em] text-marino sm:text-5xl">
@@ -122,6 +122,14 @@ export default function LoginPage() {
               Si participas como externo en un modelo, entra con el correo y la contraseña
               inicial que te proporcionó la Mesa Directiva.
             </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2 text-xs text-marino/75">
+              <Link href="/privacidad" className="underline underline-offset-4 hover:text-marino">
+                Aviso de Privacidad
+              </Link>
+              <Link href="/terminos" className="underline underline-offset-4 hover:text-marino">
+                Términos y Condiciones
+              </Link>
+            </div>
           </div>
         </Reveal>
       </main>
