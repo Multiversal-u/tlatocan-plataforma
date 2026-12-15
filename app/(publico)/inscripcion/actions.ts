@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { tryCreateSupabaseAdminClient } from "@/lib/supabase/admin";
 import { clubApplicationSchema } from "@/lib/validators";
 import {
   checkRateLimit,
@@ -66,6 +66,7 @@ export async function submitClubApplicationAction(
     password: formData.get("password"),
   };
 
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
   const parsed = clubApplicationSchema.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
@@ -79,6 +80,15 @@ export async function submitClubApplicationAction(
     };
   }
 
+  if (parsed.data.password !== confirmPassword) {
+    return {
+      error: "Las contraseñas no coinciden. Verifica ambos campos antes de enviar.",
+      fieldErrors: {
+        confirmPassword: "Debe coincidir exactamente con tu contraseña.",
+      },
+    };
+  }
+
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return {
@@ -88,7 +98,7 @@ export async function submitClubApplicationAction(
   }
 
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-    email: parsed.data.email,
+    email: parsed.data.email.toLowerCase(),
     password: parsed.data.password,
     options: {
       data: {
@@ -102,14 +112,25 @@ export async function submitClubApplicationAction(
   if (signUpError || !signUpData.user) {
     return {
       error:
-        signUpError?.message.includes("already")
+        signUpError?.message.toLowerCase().includes("already")
           ? "Este correo ya cuenta con un registro. Inicia sesión para consultar tu estado."
           : "No se pudo registrar la cuenta. Verifica tu correo e intenta de nuevo.",
     };
   }
 
+  // Cuando la confirmación de correo está activa, Supabase devuelve un usuario sin identidades si el correo ya existía
+  if (
+    Array.isArray(signUpData.user.identities) &&
+    signUpData.user.identities.length === 0
+  ) {
+    return {
+      error:
+        "Este correo ya cuenta con un registro. Inicia sesión para consultar tu estado o solicita a la Mesa Directiva una contraseña temporal.",
+    };
+  }
+
   // Usar cliente de servicio si está disponible para guardar la solicitud aunque no haya sesión inmediata
-  const writer = createSupabaseAdminClient() ?? supabase;
+  const writer = tryCreateSupabaseAdminClient() ?? supabase;
   const { error: appErr } = await writer.from("club_applications").insert({
     user_id: signUpData.user.id,
     account_number: parsed.data.accountNumber,

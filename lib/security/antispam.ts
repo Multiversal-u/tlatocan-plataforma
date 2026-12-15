@@ -53,6 +53,13 @@ export function checkRateLimit(params: {
 }
 
 /**
+ * Limpia el contador tras un inicio de sesión exitoso para no penalizar usuarios legítimos.
+ */
+export function resetRateLimit(key: string) {
+  buckets.delete(key);
+}
+
+/**
  * Valida señales antispam silenciosas (honeypot + tiempo mínimo humano).
  */
 export function verifyHumanFormSubmission(params: {

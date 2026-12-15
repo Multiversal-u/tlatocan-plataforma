@@ -24,3 +24,15 @@ export function createSupabaseAdminClient() {
     },
   });
 }
+
+/**
+ * Variante segura que devuelve null cuando SUPABASE_SERVICE_ROLE_KEY no está configurada
+ * (útil para entornos locales de desarrollo sin llave de servicio).
+ */
+export function tryCreateSupabaseAdminClient() {
+  try {
+    return createSupabaseAdminClient();
+  } catch {
+    return null;
+  }
+}

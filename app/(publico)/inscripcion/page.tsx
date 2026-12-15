@@ -238,19 +238,39 @@ export default function InscripcionPage() {
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
                 <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
-                  Contraseña tentativa para tu cuenta (mínimo 8 caracteres)
+                  Contraseña (mín. 8 caracteres)
                 </label>
                 <PasswordInput
                   name="password"
                   minLength={8}
+                  maxLength={72}
                   required
                   autoComplete="new-password"
                   placeholder="••••••••••"
                 />
                 {state.fieldErrors?.password && (
                   <p className="mt-1 text-xs text-ladrillo">{state.fieldErrors.password}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-marino/80">
+                  Confirmar contraseña
+                </label>
+                <PasswordInput
+                  name="confirmPassword"
+                  minLength={8}
+                  maxLength={72}
+                  required
+                  autoComplete="new-password"
+                  placeholder="••••••••••"
+                />
+                {state.fieldErrors?.confirmPassword && (
+                  <p className="mt-1 text-xs text-ladrillo">
+                    {state.fieldErrors.confirmPassword}
+                  </p>
                 )}
               </div>
               <div className="sm:col-span-2">

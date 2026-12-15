@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  createSupabaseAdminClient,
+  tryCreateSupabaseAdminClient,
+} from "@/lib/supabase/admin";
 import {
   requireClubAdminProfile,
   requireClubPresidentProfile,
@@ -72,7 +75,7 @@ export async function createExternalUserAction(
   try {
     const admin = createSupabaseAdminClient();
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
-      email: parsed.data.email,
+      email: parsed.data.email.toLowerCase(),
       password: parsed.data.initialPassword,
       email_confirm: true,
       user_metadata: {
@@ -158,6 +161,9 @@ export async function resetPasswordDirectAction(input: {
   if (!userId || tempPassword.length < 8) {
     return { error: "La contraseña temporal debe tener al menos 8 caracteres." };
   }
+  if (tempPassword.length > 72) {
+    return { error: "La contraseña temporal no puede exceder 72 caracteres." };
+  }
 
   try {
     const admin = createSupabaseAdminClient();
@@ -174,21 +180,28 @@ export async function resetPasswordDirectAction(input: {
       };
     }
 
+    // Confirmar correo además de fijar clave temporal para destrabar registros sin confirmación
     const { error } = await admin.auth.admin.updateUserById(userId, {
       password: tempPassword,
+      email_confirm: true,
     });
     if (error) return { error: error.message };
 
-    await admin
+    const { error: profErr } = await admin
       .from("profiles")
       .update({ must_change_password: true })
       .eq("id", userId);
+    if (profErr) {
+      return {
+        error: `La clave temporal se asignó, pero falló actualizar el estado del perfil: ${profErr.message}`,
+      };
+    }
 
     revalidatePath("/admin/externos");
     revalidatePath("/admin/miembros");
     return {
       success:
-        "Contraseña temporal restablecida. Entrega la nueva clave al usuario; el sistema le pedirá cambiarla al iniciar sesión.",
+        "Contraseña temporal restablecida y correo verificado. Entrega la nueva clave al usuario; el sistema le pedirá cambiarla al iniciar sesión.",
     };
   } catch (err) {
     return {
@@ -351,7 +364,7 @@ export async function deleteCommitteeAction(formData: FormData) {
   if (docs && docs.length > 0) {
     const paths = docs.map((d) => d.storage_path).filter(Boolean);
     if (paths.length > 0) {
-      const cleaner = createSupabaseAdminClient() ?? supabase;
+      const cleaner = tryCreateSupabaseAdminClient() ?? supabase;
       await cleaner.storage.from("mun-documents").remove(paths);
     }
   }

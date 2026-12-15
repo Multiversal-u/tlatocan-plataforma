@@ -1,13 +1,44 @@
 "use client";
 
-import React, { useActionState } from "react";
+import React, { Suspense, useActionState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { TlatocanLogo } from "@/components/brand/TlatocanLogo";
 import { Button, Input, PasswordInput } from "@/components/ui/Primitives";
 import { Reveal } from "@/components/motion/MotionPrimitives";
 import { loginAction, type AuthActionState } from "../actions";
 
 const initialState: AuthActionState = {};
+
+function LoginQueryContext() {
+  const params = useSearchParams();
+  const next = params.get("next") ?? "";
+  const registered = params.get("registered") === "1";
+  const passwordUpdated = params.get("passwordUpdated") === "1";
+
+  return (
+    <>
+      {next ? <input type="hidden" name="next" value={next} /> : null}
+      {registered ? (
+        <div
+          role="status"
+          className="rounded-[12px] border border-dorado/45 bg-dorado/12 px-4 py-3 text-sm text-marino"
+        >
+          Recibimos tu solicitud de ingreso. Inicia sesión con tu correo y contraseña para
+          consultar el estado de revisión.
+        </div>
+      ) : null}
+      {passwordUpdated ? (
+        <div
+          role="status"
+          className="rounded-[12px] border border-dorado/45 bg-dorado/12 px-4 py-3 text-sm text-marino"
+        >
+          Tu contraseña se actualizó correctamente. Inicia sesión con tu nueva contraseña.
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 export default function LoginPage() {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
@@ -27,7 +58,7 @@ export default function LoginPage() {
           <h2 className="text-3xl font-extralight leading-snug text-crema sm:text-[34px]">
             Cada cuenta ve solo lo que le corresponde.
           </h2>
-          <p className="max-w-md text-[15px] font-light leading-relaxed text-crema/75">
+          <p className="max-w-md text-[15px] font-light leading-relaxed text-crema/80">
             Día a día, simulaciones y Modo MUN para miembros del club. Modo MUN
             únicamente para quienes participan como externos en un modelo.
           </p>
@@ -56,6 +87,10 @@ export default function LoginPage() {
           <div className="mt-3.5 h-[2px] w-16 bg-dorado" aria-hidden="true" />
 
           <form action={formAction} className="mt-8 space-y-5">
+            <Suspense fallback={null}>
+              <LoginQueryContext />
+            </Suspense>
+
             {state.error && (
               <div
                 role="alert"
@@ -117,6 +152,11 @@ export default function LoginPage() {
               >
                 Inscríbete al club.
               </Link>
+            </p>
+            <p className="font-light leading-relaxed text-marino/80">
+              ¿Olvidaste tu contraseña o no puedes entrar? Solicita a la{" "}
+              <strong className="font-medium text-marino">Mesa Directiva</strong> una contraseña
+              temporal desde el padrón del club.
             </p>
             <p className="font-light leading-relaxed text-marino/75">
               Si participas como externo en un modelo, entra con el correo y la contraseña

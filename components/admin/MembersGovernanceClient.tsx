@@ -472,6 +472,10 @@ export function MembersGovernanceClient({
                           <span className="mt-0.5 inline-block rounded border border-ladrillo/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-ladrillo">
                             Cuenta dada de baja
                           </span>
+                        ) : m.must_change_password ? (
+                          <span className="mt-0.5 inline-block rounded border border-dorado/60 bg-dorado/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-marino">
+                            Clave temporal pendiente
+                          </span>
                         ) : null}
                       </td>
                       <td className="px-4 py-3 text-xs text-marino/80">
