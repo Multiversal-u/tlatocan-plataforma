@@ -74,6 +74,17 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon-48x48.png", sizes: "48x48", type: "image/png" },
+      { url: "/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: [{ url: "/favicon.ico" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   verification: {
     google: "qHHVE_7pkz0rNFT1n0_HeCbBKWzJ4KBINJ_wKH8NGSM",
   },
@@ -84,6 +95,12 @@ const organizationJsonLd = {
   "@type": "EducationalOrganization",
   name: SITE_SHORT_NAME,
   url: SITE_URL,
+  logo: {
+    "@type": "ImageObject",
+    url: `${SITE_URL}/icon-512.png`,
+    width: 512,
+    height: 512,
+  },
   description: SITE_DESCRIPTION,
   parentOrganization: {
     "@type": "CollegeOrUniversity",
